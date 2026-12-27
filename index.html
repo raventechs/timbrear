@@ -119,6 +119,53 @@ a.op span,p.sub{color:var(--plata)!important}
 :focus-visible{outline:2.5px solid var(--dorado);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
+<style id="raventechs-plata">
+/* TimbreAR plateado v1 (27/12/2026): acero cepillado con marco y botones cromados, como un portero de verdad. Solo aspecto. */
+:root{
+  --dorado:#C9D0D8;--dorado2:#E4E8ED;--rt-on:#141A23;--gold:#C9D0D8;
+  --cromo:linear-gradient(180deg,#FBFCFD 0%,#DDE2E7 42%,#B4BCC5 52%,#D5DBE1 78%,#EEF1F4 100%);
+  --acero:repeating-linear-gradient(0deg,rgba(255,255,255,.07) 0 1px,rgba(0,0,0,.035) 1px 2px,transparent 2px 3px),linear-gradient(180deg,#D7DCE2 0%,#C2C9D0 55%,#AEB6BF 100%);
+  --cromo-borde:#8D96A0;--cromo-hondo:#69727C;
+}
+html[data-rt-tema="light"]{--dorado:#5B6672;--dorado2:#77828E;--gold:#5B6672}
+.dept-header,.chat-header,.inicio-header,.dept-header *,.chat-header *,.inicio-header *,.sidebar,.sidebar *{--dorado:#C9D0D8;--dorado2:#E4E8ED;--rt-on:#141A23}
+/* Teclas cromadas */
+.btn-primary,.btn-gold,.btn-activar,.btn-send,.directorio-btn,.dir-main,.scr .btn,.inp button:not(.fin),.barPrueba.curso{
+  background:var(--cromo)!important;color:#141A23!important;border:1.5px solid var(--cromo-borde)!important;
+  box-shadow:0 3px 0 var(--cromo-hondo),inset 0 1px 0 #fff!important;text-shadow:0 1px 0 rgba(255,255,255,.6)!important}
+.btn-primary:active,.btn-gold:active,.btn-activar:active,.btn-send:active,.scr .btn:active{transform:translateY(2px)!important;box-shadow:0 1px 0 var(--cromo-hondo),inset 0 1px 0 #fff!important}
+.barPrueba.curso a{color:#141A23!important;border-color:#141A23!important}
+.msg-visitor,.msg-residente,.m.yo,.tab.on{background:var(--cromo)!important;color:#141A23!important;border:1px solid var(--cromo-borde)!important}
+.nav-item.active{background:rgba(201,208,216,.14)!important;color:#E4E8ED!important;border-color:#C9D0D8!important}
+.btn-outline:hover{border-color:var(--dorado)!important;color:var(--dorado)!important}
+.timbre-bg{background:radial-gradient(ellipse at 50% 40%,rgba(201,208,216,.12) 0%,transparent 70%)!important}
+.portero-svg-wrap,.activar-icon,.timbre-icon-circle,.calling-avatar{box-shadow:0 0 0 6px rgba(201,208,216,.16)!important}
+/* Botonera de visitas: placa de acero con marco cromado y botones redondos */
+.dept-grid-wrap{width:auto!important;margin:18px 16px 24px!important;padding:20px 14px 8px!important;border-radius:22px!important;
+  border:7px solid transparent!important;background:var(--acero) padding-box,var(--cromo) border-box!important;
+  box-shadow:0 10px 24px rgba(0,0,0,.35),inset 0 2px 3px rgba(0,0,0,.18)!important}
+.dept-piso-label{color:#39414B!important;text-shadow:0 1px 0 rgba(255,255,255,.5)}
+.dept-grid,.dept-grid-ph{grid-template-columns:repeat(auto-fill,minmax(128px,1fr))!important;gap:10px 14px!important;padding:0!important;margin-bottom:14px!important}
+.dept-btn,.dept-btn-ph{flex-direction:row!important;justify-content:space-between!important;align-items:center!important;gap:10px!important;
+  padding:6px 2px!important;min-height:66px!important;background:transparent!important;border:0!important;border-radius:12px!important;box-shadow:none!important;overflow:visible!important}
+.dept-btn::before,.dept-btn-ph::before{display:none!important}
+.dept-btn-icon,.dept-btn-name{display:none!important}
+.dept-btn .dept-btn-num,.dept-btn-ph .dept-btn-num{flex:1;min-width:0;text-align:left;font-size:24px!important;color:#2A3038!important;
+  padding:7px 10px;border-radius:8px;background:rgba(20,26,35,.07);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  text-shadow:0 1px 0 rgba(255,255,255,.6),0 -1px 0 rgba(0,0,0,.22)!important;box-shadow:inset 0 1px 2px rgba(0,0,0,.28),0 1px 0 rgba(255,255,255,.55)}
+.dept-btn::after,.dept-btn-ph::after{content:"";flex:none;width:50px;height:50px;border-radius:50%;
+  background:radial-gradient(circle at 36% 30%,#fff 0,#F1F3F6 18%,#BCC4CC 58%,#7E8791 100%);border:2px solid var(--cromo-borde);
+  box-shadow:0 3px 0 #5F6871,0 6px 8px rgba(0,0,0,.25),inset 0 -2px 4px rgba(0,0,0,.18);transition:transform .08s,box-shadow .08s}
+.dept-btn:active,.dept-btn-ph:active,.dept-btn.pulsado,.dept-btn-ph.pulsado{transform:none!important;background:transparent!important;border:0!important;box-shadow:none!important}
+.dept-btn-ph:active .dept-btn-num,.dept-btn-ph.pulsado .dept-btn-num{color:#2A3038!important}
+.dept-btn:active::after,.dept-btn-ph:active::after,.dept-btn.pulsado::after,.dept-btn-ph.pulsado::after{transform:translateY(3px);
+  box-shadow:0 0 0 #5F6871,0 0 0 4px rgba(76,195,138,.6),inset 0 2px 4px rgba(0,0,0,.22)}
+.dept-btn:focus-visible::after,.dept-btn-ph:focus-visible::after{outline:3px solid #4CC38A;outline-offset:3px}
+@media (prefers-reduced-motion:reduce){.dept-btn::after,.dept-btn-ph::after{transition:none}}
+/* Demo: botones de depto de la botonera de ejemplo */
+.dep{background:var(--acero)!important;border:1.5px solid var(--cromo-borde)!important;border-top:3px solid #E9EDF1!important;color:#2A3038!important;box-shadow:0 4px 0 var(--cromo-hondo)!important;text-shadow:0 1px 0 rgba(255,255,255,.55)}
+</style>
+
 </head>
 <body>
 <img class="logo" src="/icon-192.png" alt="TimbreAR">
