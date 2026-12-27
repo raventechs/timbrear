@@ -206,9 +206,36 @@
       letter-spacing: 1px;
       line-height: 1;
     }
-    .dept-grid-ph { gap: 10px; }
-    .dept-btn-ph { padding: 22px 4px; min-height: 84px; justify-content: center; }
-    .dept-btn-ph .dept-btn-num { font-size: 38px; }
+    /* Botonera PH: relieve metálico dorado/oscuro, se hunde al tocar */
+    .dept-grid-ph { gap: 14px; padding: 2px 2px 8px; }
+    .dept-btn-ph {
+      padding: 22px 4px; min-height: 88px; justify-content: center;
+      background: linear-gradient(180deg, #3a3a3a 0%, #262626 48%, #1b1b1b 100%);
+      border: 1px solid #5a4a22;
+      border-top-color: #d4b25a; border-left-color: #8a7133;
+      border-radius: 16px;
+      box-shadow:
+        0 6px 0 #0a0a0a,
+        0 7px 0 #5a4a22,
+        0 10px 14px rgba(0,0,0,.55),
+        inset 0 1px 0 rgba(255,235,170,.35),
+        inset 0 -8px 12px rgba(0,0,0,.35);
+      transition: transform .08s, box-shadow .08s, background .12s;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .dept-btn-ph .dept-btn-num {
+      font-size: 38px; color: #f4e6b8;
+      text-shadow: 0 1px 0 #fff3, 0 -1px 0 #000a, 0 3px 6px rgba(0,0,0,.6);
+    }
+    .dept-btn-ph:active, .dept-btn-ph.pulsado {
+      transform: translateY(6px);
+      background: linear-gradient(180deg, #e3c264 0%, #c9a23c 55%, #a98521 100%);
+      border-color: #f0d98a;
+      box-shadow: 0 0 0 #0a0a0a, 0 1px 0 #5a4a22, 0 2px 6px rgba(0,0,0,.5),
+        inset 0 2px 6px rgba(0,0,0,.35), 0 0 18px rgba(212,178,90,.55);
+    }
+    .dept-btn-ph:active .dept-btn-num, .dept-btn-ph.pulsado .dept-btn-num { color: #1a1304; text-shadow: 0 1px 0 #fff6; }
+    .dept-btn-ph::before { display: none; }
     .dept-btn-name {
       font-size: 10px;
       color: var(--plata);
@@ -969,7 +996,11 @@
           ? `<span class="dept-btn-icon">🏠</span><span class="dept-btn-num"></span><span class="dept-btn-name">Depto</span>`
           : `<span class="dept-btn-num"></span>`;
         btn.querySelector('.dept-btn-num').textContent = d.etiqueta;
-        btn.onclick = () => startCall(d);
+        btn.onclick = () => {
+          try { if (navigator.vibrate) navigator.vibrate(25); } catch (_) {}
+          btn.classList.add('pulsado');
+          setTimeout(() => startCall(d), 120);
+        };
         grid.appendChild(btn);
       });
       wrap.appendChild(grid);
