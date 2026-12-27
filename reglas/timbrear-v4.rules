@@ -1,0 +1,161 @@
+rules_version = '2';
+// TimbrAR — Reglas Firestore (conservadoras). Visitantes y residentes entran con sesión anónima y un link; el servidor de push usa Admin SDK.
+// Publicar en Firebase Console → proyecto timbrear-cdc41 → Firestore Database → Reglas → pegar TODO → Publicar.
+// Estas reglas NO borran ni modifican datos: solo controlan quién puede leer/escribir.
+// v2 (1/11/2026): los datos privados del departamento (nombre, teléfono y token de aviso) ya NO los puede leer ningún visitante.
+// v3 (26/12/2026): registro público de estados edificios/{id}/estados/{depto} (solo «activado» y fecha, sin datos privados).
+// v4 (27/12/2026): CELULARES POR UNIDAD (hasta 4) + LLAVE DE ADMINISTRADOR + NOMBRE DE LA UNIDAD. Todo lo anterior queda igual.
+//   - Cada celular que activa su unidad ocupa un lugar (d1…d4) en edificios/{id}/departamentos/{unidad}/dispositivos/{lugar}.
+//     Solo se acepta si el código del link coincide con el de la unidad y el lugar entra en el cupo (2 incluidos; 3.º y 4.º los habilita el admin).
+//   - La consola del administrador usa una «llave» propia (adminKeys/main, se crea sola la primera vez) para subir el cupo y liberar celulares,
+//     sin depender del login de Google. La llave no la puede leer nadie desde la app.
+//   - El admin puede completar el nombre de la unidad y la distribución (PH / pisos) en edificios ya publicados.
+// ORDEN PARA PUBLICAR: 1) pegar estas reglas; 2) abrir la consola del administrador (crea la llave sola); 3) abrir de nuevo el link de cada unidad ya activada.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function logueado() { return request.auth != null; }
+    function esAdmin() {
+      return logueado()
+        && request.auth.token.email == 'rgaraventa@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+    function soloCambia(campos) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(campos);
+    }
+    // Llave de administrador: la consola la manda en el campo «adminKey» y se compara con la guardada (que nadie puede leer desde la app)
+    function llaveOk() {
+      return exists(/databases/$(database)/documents/adminKeys/main)
+        && request.resource.data.adminKey == get(/databases/$(database)/documents/adminKeys/main).data.key;
+    }
+
+    // Llave de administrador: se crea UNA sola vez (la primera que llega) y después no se puede leer, cambiar ni borrar desde la app.
+    match /adminKeys/{id} {
+      allow create: if logueado()
+        && id == 'main'
+        && !exists(/databases/$(database)/documents/adminKeys/main)
+        && request.resource.data.keys().hasOnly(['key'])
+        && request.resource.data.key is string
+        && request.resource.data.key.size() >= 32;
+      allow read, update, delete: if false;
+    }
+
+    // Edificios y departamentos: se crean desde la pantalla de configuración (solo alta); modifica el admin
+    // y el residente puede activar su depto / registrar su token de aviso.
+    match /edificios/{eid} {
+      allow read: if logueado();
+      allow create: if logueado();
+      allow delete: if esAdmin();
+      // v4: además del admin, la consola puede completar SOLO el nombre de la unidad y la distribución de un edificio ya publicado
+      allow update: if esAdmin()
+        || (logueado()
+            && soloCambia(['tipoUnidad','distribucion'])
+            && (!('tipoUnidad' in request.resource.data) || request.resource.data.tipoUnidad in ['Departamento','Unidad','Casa','Local','Oficina','Lote'])
+            && (!('distribucion' in request.resource.data) || request.resource.data.distribucion in ['ph','pisos']));
+
+      // Directorio público: solo etiqueta y piso (lo que ve la visita). No lleva nombre, teléfono ni token.
+      match /directorio/{did} {
+        allow read: if logueado();
+        allow create: if logueado() && request.resource.data.keys().hasOnly(['etiqueta','piso']);
+        allow update: if esAdmin();
+        allow delete: if esAdmin();
+      }
+
+      // Estados de activación: público y sin datos privados. Cualquier sesión puede marcar «activado» y la consola lo lee.
+      // v4: d1…d4 indican qué lugares de celular están ocupados (solo verdadero/falso).
+      match /estados/{did} {
+        allow read: if logueado();
+        allow create: if logueado()
+          && request.resource.data.keys().hasOnly(['activado','activadoEn','celulares','d1','d2','d3','d4'])
+          && request.resource.data.activado == true;
+        allow update: if logueado()
+          && soloCambia(['activado','activadoEn','celulares','d1','d2','d3','d4'])
+          && request.resource.data.activado == true;
+        allow delete: if esAdmin();
+      }
+
+      // Datos privados del departamento: solo los lee el administrador (el servidor de push usa Admin SDK y no pasa por acá)
+      match /departamentos/{did} {
+        allow read: if esAdmin();
+        allow create: if logueado();
+        allow update: if esAdmin()
+          || (logueado() && soloCambia(['fcmToken','tokenEn','activado','nombreReal','activadoEn']))
+          // v4: la consola sube el cupo (1 a 4) con su llave
+          || (logueado() && soloCambia(['cupo','adminKey']) && llaveOk()
+              && request.resource.data.cupo in [1,2,3,4]);
+        allow delete: if esAdmin();
+
+        // v4: celulares de la unidad (lugares d1…d4)
+        match /dispositivos/{slot} {
+          function dep() { return get(/databases/$(database)/documents/edificios/$(eid)/departamentos/$(did)).data; }
+          function cupoDe() { return ('cupo' in dep()) ? dep().cupo : 2; }
+          function lugarPermitido() {
+            return slot == 'd1'
+              || (slot == 'd2' && cupoDe() >= 2)
+              || (slot == 'd3' && cupoDe() >= 3)
+              || (slot == 'd4' && cupoDe() >= 4);
+          }
+          // Cada celular solo lee su propio lugar; el admin lee todos
+          allow read: if esAdmin() || (logueado() && resource.data.uid == request.auth.uid);
+          // Alta: lugar dentro del cupo + código del link correcto
+          allow create: if logueado()
+            && slot in ['d1','d2','d3','d4']
+            && lugarPermitido()
+            && request.resource.data.keys().hasOnly(['uid','token','tokenEn','codigo','liberado'])
+            && request.resource.data.uid == request.auth.uid
+            && request.resource.data.codigo == dep().codigo
+            && request.resource.data.liberado == false;
+          allow update: if esAdmin()
+            // el mismo celular renueva su aviso (mientras su lugar no haya sido liberado)
+            || (logueado() && resource.data.uid == request.auth.uid && resource.data.liberado == false
+                && soloCambia(['token','tokenEn']))
+            // un celular NUEVO toma un lugar que el admin liberó (otro celular distinto, con el código correcto)
+            || (logueado() && resource.data.liberado == true
+                && lugarPermitido()
+                && request.resource.data.uid == request.auth.uid
+                && request.resource.data.uid != resource.data.uid
+                && request.resource.data.codigo == dep().codigo
+                && request.resource.data.liberado == false
+                && soloCambia(['uid','token','tokenEn','codigo','liberado','adminKey']))
+            // la consola libera el lugar con su llave
+            || (logueado() && soloCambia(['liberado','adminKey'])
+                && request.resource.data.liberado == true && llaveOk())
+            // y enseguida borra la llave de ese documento (así el celular liberado no puede leerla)
+            || (logueado() && soloCambia(['adminKey']) && !('adminKey' in request.resource.data)
+                && resource.data.adminKey == get(/databases/$(database)/documents/adminKeys/main).data.key);
+          allow delete: if esAdmin() || (logueado() && resource.data.uid == request.auth.uid);
+        }
+      }
+    }
+
+    // Sesiones de llamada: el visitante crea "llamando"; luego solo cambian estado y datos de la llamada
+    match /sesiones/{sid} {
+      allow read: if logueado();
+      allow create: if logueado()
+        && request.resource.data.estado == 'llamando'
+        && request.resource.data.keys().hasOnly(['edificioId','edificioNombre','deptoId','deptoEtiqueta','estado','creadaEn']);
+      allow update: if logueado()
+        && soloCambia(['estado','motivoRechazo','puertaAbierta','abiertaEn','fotoUrl','fotoEn'])
+        && request.resource.data.estado in ['llamando','activa','rechazada','finalizada'];
+      allow delete: if esAdmin();
+
+      match /mensajes/{mid} {
+        allow read: if logueado();
+        allow create: if logueado() && request.resource.data.size() <= 12;
+        allow update, delete: if false;
+      }
+    }
+
+    match /fcmTokens/{id} {
+      allow create: if logueado();
+      allow read, delete: if esAdmin();
+    }
+
+    match /errores/{id} {
+      allow create: if logueado();
+      allow read, delete: if esAdmin();
+    }
+
+    match /{path=**} { allow read, write: if false; }
+  }
+}

@@ -2,7 +2,8 @@
 <html lang="es">
 <!--
   ════════════════════════════════════════════════════════════
-  TIMBREAR — RESIDENTE — v1.6
+  TIMBREAR — RESIDENTE — v1.7
+  v1.7 (2026-12-27): CELULARES POR UNIDAD (hasta 4). Cada celular que activa ocupa un lugar (d1…d4) en edificios/{id}/departamentos/{unidad}/dispositivos; se acepta solo con el código del link y dentro del cupo (2 incluidos, 3.º y 4.º los habilita el admin). Si el cupo está completo o el link no es el correcto, muestra un mensaje claro y NO pisa el aviso del otro celular. El campo viejo fcmToken sigue actualizándose (compatibilidad). Requiere las reglas v4; con las reglas anteriores sigue funcionando como antes.
   v1.6 (2026-12-27): muestra cómo se llaman las unidades del edificio (Unidad 6, Casa 3, Departamento 7A…). Viene en el link (?tipo=), se guarda en el celular y, si falta, se lee del edificio. Sin cambios en datos ni reglas.
   v1.5 (2026-12-27): si la app se abre sin link y no hay un depto real activado en ese celular, muestra una pantalla clara («Abrí el link que te mandó el administrador») en lugar del depto de prueba 7A. Solo se reconoce un depto guardado si fue confirmado (v1.3 en adelante) o si es el «actual». La demo con 7A solo con ?demo=1.
   v1.4 (2026-12-27): si la app se abre SIN el link de activación (desde el ícono del celular o desde el aviso) ya no cae en el depto de prueba «7A»: recuerda el depto real que se activó en ese celular (clave timbrear_residente_actual; si falta, lo busca entre los guardados ignorando los de demo). Con link, manda el link como siempre. No toca Firebase ni datos.
@@ -795,6 +796,21 @@ a.op span,p.sub{color:var(--plata)!important}
 <!-- ════════════════════════════
      PANTALLA 1 — ACTIVACIÓN
 ════════════════════════════ -->
+<div class="screen" id="screen-cupo">
+  <div class="activar-inner">
+    <div class="brand">Timbre<span>Ar</span></div>
+    <div class="activar-icon">📵</div>
+    <div class="activar-title">No se pudo activar<br>este celular</div>
+    <p class="activar-sub" id="cupo-msg">
+      Este departamento ya tiene todos sus celulares activados, o el link no es el correcto.<br><br>
+      Pedile a <strong>administración</strong> que libere un lugar, que amplíe el cupo o que te reenvíe tu link.
+    </p>
+    <div class="form-activar">
+      <a class="btn-activar" href="/ayuda/" style="text-align:center;text-decoration:none;display:block">📖 Ver el instructivo</a>
+    </div>
+  </div>
+</div>
+
 <div class="screen" id="screen-sinlink">
   <div class="activar-inner">
     <div class="brand">Timbre<span>Ar</span></div>
@@ -1081,6 +1097,43 @@ a.op span,p.sub{color:var(--plata)!important}
   }
 
   // ── Obtener token FCM y guardarlo en Firestore ──
+  // v1.7 — Lugares de celular por unidad. Devuelve 'ok', 'lleno' (sin lugar o código incorrecto) o 'sinCodigo' (link viejo).
+  async function registrarDispositivo(token) {
+    if (!codigoU || edificioId === 'demo') return 'sinCodigo';
+    try {
+      const user = await ensureAuth();
+      const uid  = user && user.uid;
+      if (!uid) return 'sinCodigo';
+      const ref = (s) => doc(db, 'edificios', edificioId, 'departamentos', deptoId, 'dispositivos', s);
+      const propio = localStorage.getItem(slotKey);
+      if (propio) {
+        try { await updateDoc(ref(propio), { token, tokenEn: serverTimestamp() }); return 'ok'; }
+        catch (e) {
+          if (e && e.code === 'permission-denied') {   // el administrador liberó este lugar: este celular queda desactivado hasta que active de nuevo con su link
+            localStorage.removeItem(slotKey);
+            return 'liberado';
+          }
+          throw e;
+        }
+      }
+      for (const s of SLOTS) {
+        try {
+          await setDoc(ref(s), { uid, token, tokenEn: serverTimestamp(), codigo: codigoU, liberado: false });
+          localStorage.setItem(slotKey, s);
+          try { await setDoc(doc(db, 'edificios', edificioId, 'estados', deptoId), { activado: true, activadoEn: serverTimestamp(), [s]: true }, { merge: true }); } catch (_) {}
+          return 'ok';
+        } catch (e) {
+          if (!(e && e.code === 'permission-denied')) throw e;   // ocupado, fuera de cupo o código incorrecto: se prueba el siguiente
+        }
+      }
+      return 'lleno';
+    } catch (e) {
+      console.log('Lugares de celular:', e.code || e.message);
+      // Si las reglas v4 todavía no están publicadas, no se bloquea a nadie (funciona como antes)
+      return 'sinCodigo';
+    }
+  }
+
   async function registrarPush(deptoId, edificioId) {
     try {
       const swReg = await registrarSW();
@@ -1089,6 +1142,9 @@ a.op span,p.sub{color:var(--plata)!important}
         serviceWorkerRegistration: swReg || undefined
       });
       if (token) {
+        // v1.7 — ocupar un lugar de celular (d1…d4). Si no hay lugar o el código no coincide, NO se pisa el aviso del otro celular.
+        const lugar = await registrarDispositivo(token);
+        if (lugar === 'lleno' || lugar === 'liberado') return lugar;
         // Guardar token en Firestore para que el servidor lo use al enviar push
         await updateDoc(doc(db, 'edificios', edificioId, 'departamentos', deptoId), {
           fcmToken: token,
@@ -1101,8 +1157,10 @@ a.op span,p.sub{color:var(--plata)!important}
         });
         console.log('✅ Token FCM registrado');
       }
+      return 'ok';
     } catch(e) {
       console.log('Push no disponible (requiere HTTPS + SW):', e.message);
+      return 'error';
     }
   }
 
@@ -1192,6 +1250,18 @@ a.op span,p.sub{color:var(--plata)!important}
       } catch (_) {}
     })();
   }
+  // Código único del link (lo valida el servidor al ocupar un lugar de celular)
+  let codigoU = (params.get('codigo') || (residente && residente.codigo) || (guardada && guardada.codigo) || '').trim();
+  if (residente && params.get('codigo') && residente.codigo !== codigoU) {
+    residente.codigo = codigoU;
+    try { localStorage.setItem('timbrear_residente_' + deptoId, JSON.stringify(residente)); } catch (_) {}
+  }
+  const SLOTS = ['d1', 'd2', 'd3', 'd4'];
+  const slotKey = 'timbrear_slot_' + edificioId + '_' + deptoId;
+  function mostrarCupoLleno(msg) {
+    if (msg) document.getElementById('cupo-msg').innerHTML = msg;
+    showScreen('screen-cupo');
+  }
   let sesionActiva = null;
   let sesionUnsub  = null;
   let chatUnsub    = null;
@@ -1217,12 +1287,30 @@ a.op span,p.sub{color:var(--plata)!important}
       return;
     }
 
-    residente = { nombre, depto: deptoParam, deptoId, edificioId, edificioNombre: edificioNombreParam, tipo: tipoU };
+    residente = { nombre, depto: deptoParam, deptoId, edificioId, edificioNombre: edificioNombreParam, tipo: tipoU, codigo: codigoU };
     localStorage.setItem('timbrear_residente_' + deptoId, JSON.stringify(residente));
     if (edificioId !== 'demo') localStorage.setItem('timbrear_residente_actual', JSON.stringify(residente));
 
+    // v1.7 — un link sin código no se acepta para activar (el código lo pone el administrador en cada link)
+    if (edificioId !== 'demo' && !codigoU) {
+      residente = null;
+      try { localStorage.removeItem('timbrear_residente_' + deptoId); localStorage.removeItem('timbrear_residente_actual'); } catch (_) {}
+      mostrarCupoLleno('Este link está incompleto.<br><br>Pedile a <strong>administración</strong> que te reenvíe tu link de activación.');
+      return;
+    }
+
     // Pedir permisos de notificaciones push
     await solicitarNotificaciones();
+
+    // Registrar token FCM y ocupar un lugar de celular. Si no hay lugar, no se activa (ni se pisa el aviso del otro celular)
+    let resultadoPush = await registrarPush(deptoId, edificioId);
+    if (resultadoPush === 'liberado') resultadoPush = await registrarPush(deptoId, edificioId);   // lugar viejo liberado: ahora activa de nuevo a propósito
+    if (resultadoPush === 'lleno' || resultadoPush === 'liberado') {
+      residente = null;
+      try { localStorage.removeItem('timbrear_residente_' + deptoId); localStorage.removeItem('timbrear_residente_actual'); } catch (_) {}
+      mostrarCupoLleno();
+      return;
+    }
 
     // Marcar depto como activado en Firestore
     try {
@@ -1234,9 +1322,6 @@ a.op span,p.sub{color:var(--plata)!important}
     } catch(e) {
       console.log('No se pudo actualizar Firestore:', e);
     }
-
-    // Registrar token FCM para notificaciones push nativas
-    await registrarPush(deptoId, edificioId);
 
     // Estado público para que la consola del administrador vea «Activado» (sin datos privados)
     await registrarEstado();
@@ -1597,6 +1682,16 @@ a.op span,p.sub{color:var(--plata)!important}
     escucharLlamadas();
     // Quienes ya activaron antes de esta versión: publican su estado una sola vez
     if (!localStorage.getItem('timbrear_estado_' + edificioId + '_' + deptoId)) registrarEstado();
+    // v1.7: un celular que ya había activado ocupa su lugar la primera vez que se abre con el link (necesita el código del link)
+    // Además, en cada apertura renueva su aviso; si el administrador liberó su lugar, queda desactivado hasta activar de nuevo.
+    if (codigoU && edificioId !== 'demo' && 'Notification' in window && Notification.permission === 'granted') {
+      registrarPush(deptoId, edificioId).then(r => {
+        if (r === 'lleno' || r === 'liberado') {
+          try { localStorage.removeItem('timbrear_residente_' + deptoId); localStorage.removeItem('timbrear_residente_actual'); } catch (_) {}
+          mostrarCupoLleno(r === 'liberado' ? 'Este celular fue <strong>desactivado por administración</strong>.<br><br>Para volver a usarlo, abrí de nuevo tu link de activación.' : null);
+        }
+      });
+    }
   }
 
   // ── P5: logError ──────────────────────────────────────

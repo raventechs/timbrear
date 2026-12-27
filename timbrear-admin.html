@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <!-- TimbreAr Admin 1.6.0 — 2026-12-27 — NOMBRE DE LA UNIDAD: selector «Cómo se llaman las unidades» (Departamento, Unidad, Casa, Local, Oficina, Lote) por edificio; se muestra en las tarjetas, en el link y en el mensaje de WhatsApp; se publica en el edificio (y se intenta completar en los ya existentes, sin romper nada si las reglas aún no lo permiten). v1.5.0 (27/12): DISTRIBUCIÓN PH O PISOS: nuevo selector en el edificio (PH = botonera de 3 columnas sin pisos, ordenada por número; Edificio con pisos = como antes); los deptos se ordenan por número real (5, 6, … 16) y «Agregar depto» acepta varios números juntos. v1.4.0 (26/12): MENÚ EN CELULAR + QR EN PANTALLA: botón ☰ que abre el menú lateral (antes quedaba oculto y no se llegaba a Códigos QR, Activaciones ni Historial); el QR de cada edificio se genera dentro de la app (librería qrcode-generator, MIT, incluida en este archivo, sin sitios externos), con descargar PNG para imprimir, copiar link y «Probar como visita». — 1.3.1 (2026-12-26) — ESTADO «ACTIVADO»: el admin lee el registro público de estados (edificios/{id}/estados, solo activado y fecha, sin datos privados) y marca los deptos que activaron; botón «Actualizar estados» y chequeo al abrir. Requiere publicar las reglas v3 (una vez). — 1.3 (2026-12-26) — CÓDIGO ÚNICO POR DEPTO + LINKS REALES: cada depto tiene un código al azar (6 caracteres) y un link personal real del residente; botones «WhatsApp» y «Copiar mensaje» por fila; «Enviar a todos» abre una cola para mandar de a uno; nombre y WhatsApp visibles en el celular (antes se escondían en pantallas chicas); cupo de celulares por depto (2 incluidos, +1 con plus); al guardar sube el edificio, los deptos y el directorio a Firebase SOLO creando lo que no existe (nunca modifica ni borra datos); QR del visitante con el link real. Teléfonos y nombres quedan solo en este navegador. — 1.2 (2026-11-08) — PRUEBA 14 DÍAS: el edificio en «Período de prueba» arranca con 14 días (demoHasta) y la tabla muestra los días, con botones «Activar cliente» y «+7 días». Hoy guarda solo en este navegador (igual que el resto de la consola); cuando los edificios pasen a la base, el campo viaja igual. — BACKUP (no tenía): automático diario + manual + restaurar en el Dashboard. -->
+  <!-- TimbreAr Admin 1.7.0 — 2026-12-27 — CELULARES POR UNIDAD (hasta 4): el cupo va de 1 a 4 (2 incluidos, 3.º y 4.º con plus) y se sube a Firebase al guardar; cada tarjeta muestra «en uso X de Y» y el botón «Liberar» para que otro celular ocupe el lugar (por ejemplo, si alguien cambió de celular). Usa una LLAVE DE ADMINISTRADOR propia que la consola genera sola (queda en este navegador y dentro del backup; nunca se muestra) en lugar del login de Google. Requiere las reglas v4. v1.6.0 (27/12): NOMBRE DE LA UNIDAD: selector «Cómo se llaman las unidades» (Departamento, Unidad, Casa, Local, Oficina, Lote) por edificio; se muestra en las tarjetas, en el link y en el mensaje de WhatsApp; se publica en el edificio (y se intenta completar en los ya existentes, sin romper nada si las reglas aún no lo permiten). v1.5.0 (27/12): DISTRIBUCIÓN PH O PISOS: nuevo selector en el edificio (PH = botonera de 3 columnas sin pisos, ordenada por número; Edificio con pisos = como antes); los deptos se ordenan por número real (5, 6, … 16) y «Agregar depto» acepta varios números juntos. v1.4.0 (26/12): MENÚ EN CELULAR + QR EN PANTALLA: botón ☰ que abre el menú lateral (antes quedaba oculto y no se llegaba a Códigos QR, Activaciones ni Historial); el QR de cada edificio se genera dentro de la app (librería qrcode-generator, MIT, incluida en este archivo, sin sitios externos), con descargar PNG para imprimir, copiar link y «Probar como visita». — 1.3.1 (2026-12-26) — ESTADO «ACTIVADO»: el admin lee el registro público de estados (edificios/{id}/estados, solo activado y fecha, sin datos privados) y marca los deptos que activaron; botón «Actualizar estados» y chequeo al abrir. Requiere publicar las reglas v3 (una vez). — 1.3 (2026-12-26) — CÓDIGO ÚNICO POR DEPTO + LINKS REALES: cada depto tiene un código al azar (6 caracteres) y un link personal real del residente; botones «WhatsApp» y «Copiar mensaje» por fila; «Enviar a todos» abre una cola para mandar de a uno; nombre y WhatsApp visibles en el celular (antes se escondían en pantallas chicas); cupo de celulares por depto (2 incluidos, +1 con plus); al guardar sube el edificio, los deptos y el directorio a Firebase SOLO creando lo que no existe (nunca modifica ni borra datos); QR del visitante con el link real. Teléfonos y nombres quedan solo en este navegador. — 1.2 (2026-11-08) — PRUEBA 14 DÍAS: el edificio en «Período de prueba» arranca con 14 días (demoHasta) y la tabla muestra los días, con botones «Activar cliente» y «+7 días». Hoy guarda solo en este navegador (igual que el resto de la consola); cuando los edificios pasen a la base, el campo viaja igual. — BACKUP (no tenía): automático diario + manual + restaurar en el Dashboard. -->
   <title>TimbreAr — Consola Admin</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Bebas+Neue&display=swap" rel="stylesheet" />
@@ -340,6 +340,8 @@
       flex-wrap: wrap;
     }
     .deptos-list { display: flex; flex-direction: column; gap: 8px; }
+    .cupo-uso { display:block; width:100%; margin-top:6px; font-size:12px; color:var(--plata); }
+    .cupo-uso b { color:var(--dorado); }
     .tipo-mini { display:block; font-family:'Inter',sans-serif; font-size:9px; letter-spacing:1.5px; text-transform:uppercase; color:var(--plata); line-height:1.1; margin-bottom:2px; }
     .depto-row {
       display: grid;
@@ -1103,7 +1105,7 @@ async function generarBackup(silencioso) {
     const lista = _bkLeerLocal();
     if (!lista.length) { if (!silencioso) showToast('Todavía no hay edificios para respaldar', 'error'); return; }
     const fecha = _bkHoy();
-    const json = JSON.stringify({ app: BK_APP, version: BK_VER, fecha: new Date().toISOString(), edificios: lista });
+    const json = JSON.stringify({ app: BK_APP, version: BK_VER, fecha: new Date().toISOString(), edificios: lista, adminKey: llaveAdmin() });
     _bkDescargar(json, fecha);
     await _bkIdb(fecha, json);
     try { localStorage.setItem(BK_LS, fecha); } catch (e) {}
@@ -1123,6 +1125,7 @@ async function restaurarBackup(input) {
     if (!confirm('Se van a cargar ' + nuevos.length + ' edificio(s) del archivo. Los que ya existen con el mismo código se reemplazan por los del archivo; los demás quedan como están. ¿Continuar?')) return;
     const actual = _bkLeerLocal().filter(function (e) { return !ids[e.id]; });
     edificios = actual.concat(nuevos);
+    try { if (bk.adminKey && String(bk.adminKey).length >= 32 && !(localStorage.getItem('timbrear_admin_key') || '')) localStorage.setItem('timbrear_admin_key', bk.adminKey); } catch (e) {}
     localStorage.setItem(BK_KEY, JSON.stringify(edificios));
     showToast('✅ Backup restaurado (' + nuevos.length + ' edificio/s)');
     renderDashboard();
@@ -1290,10 +1293,14 @@ async function sincronizarEstados(manual) {
     let cambios = 0;
     for (const ed of lista) {
       const snap = await fs.getDocs(fs.collection(db, 'edificios', ed.id, 'estados'));
-      const act = new Set();
-      snap.forEach(x => { if (x.data().activado) act.add(String(x.id)); });
-      (ed.departamentos || []).forEach(d => { if (act.has(String(d.id)) && !d.activado) { d.activado = true; cambios++; } });
-      if (editandoId === ed.id) deptos.forEach(d => { if (act.has(String(d.id))) d.activado = true; });
+      const act = new Set(), uso = {};
+      snap.forEach(x => {
+        const v = x.data();
+        if (v.activado) act.add(String(x.id));
+        uso[String(x.id)] = ['d1', 'd2', 'd3', 'd4'].filter(k => v[k] === true);
+      });
+      (ed.departamentos || []).forEach(d => { d.ocupados = uso[String(d.id)] || []; if (act.has(String(d.id)) && !d.activado) { d.activado = true; cambios++; } });
+      if (editandoId === ed.id) deptos.forEach(d => { d.ocupados = uso[String(d.id)] || []; if (act.has(String(d.id))) d.activado = true; });
     }
     localStorage.setItem('timbrear_edificios', JSON.stringify(edificios));
     renderDashboard(); renderEdificiosTable(); renderActivaciones();
@@ -1329,6 +1336,7 @@ function prepararDeptos() {
     }
     if (!d.codigo) d.codigo = nuevoCodigo();
     if (!d.cupo) d.cupo = 2;
+    if (d.cupo > 4) d.cupo = 4;
   });
 }
 function syncDeptosDOM() {
@@ -1339,6 +1347,34 @@ function syncDeptosDOM() {
   });
 }
 // Palabra elegida para las unidades del edificio que se está editando
+// ── Llave de administrador (v1.7): la genera la consola, vive en este navegador y en el backup; no se muestra nunca ──
+function llaveAdmin() {
+  let k = '';
+  try { k = localStorage.getItem('timbrear_admin_key') || ''; } catch (e) {}
+  if (k.length < 32) {
+    const abc = 'abcdefghijklmnopqrstuvwxyz0123456789', a = new Uint8Array(40);
+    crypto.getRandomValues(a);
+    k = Array.from(a, b => abc[b % abc.length]).join('');
+    try { localStorage.setItem('timbrear_admin_key', k); } catch (e) {}
+  }
+  return k;
+}
+let _fbCache = null;
+async function fbAdmin() {
+  if (_fbCache) return _fbCache;
+  const G = 'https://www.gstatic.com/firebasejs/10.12.0/';
+  const [{ initializeApp, getApps }, { getAuth, signInAnonymously }, fs] = await Promise.all([
+    import(G + 'firebase-app.js'), import(G + 'firebase-auth.js'), import(G + 'firebase-firestore.js')
+  ]);
+  const app = getApps().length ? getApps()[0] : initializeApp(FB_CFG);
+  const auth = getAuth(app);
+  if (!auth.currentUser) await signInAnonymously(auth);
+  const db = fs.getFirestore(app);
+  // Reclamar la llave en Firebase (solo la primera vez; si ya existe o las reglas v4 no están, se ignora)
+  try { await fs.setDoc(fs.doc(db, 'adminKeys', 'main'), { key: llaveAdmin() }); } catch (e) { /* ya existe o falta v4 */ }
+  _fbCache = { db, fs };
+  return _fbCache;
+}
 function tipoU() { const el = document.getElementById('f-tipo'); return (el && el.value) || 'Departamento'; }
 function tipoLow() { return tipoU().toLowerCase(); }
 function linkDe(d) {
@@ -1416,6 +1452,7 @@ function renderDeptos() {
           <button onclick="cupoCambiar(${i},1)" aria-label="más">+</button>
           <span>(2 incluidos${plus})</span>
         </span>
+        ${d.publicado ? `<span class="cupo-uso">En uso: <b>${(d.ocupados || []).length}</b> de ${d.cupo}${(d.ocupados || []).length ? ` <button class="btn-mini" onclick="liberarCelulares(${i})">🔓 Liberar</button>` : ''}</span>` : ''}
       </div>
     </div>`;
   }).join('');
@@ -1424,8 +1461,55 @@ function renderDeptos() {
 function cupoCambiar(i, delta) {
   syncDeptosDOM();
   const d = deptos[i]; if (!d) return;
-  d.cupo = Math.max(1, Math.min(6, (d.cupo || 2) + delta));
+  d.cupo = Math.max(1, Math.min(4, (d.cupo || 2) + delta));
   renderDeptos();
+}
+
+// Libera los lugares de celular de una unidad (el administrador lo usa cuando alguien cambia de celular).
+// Los celulares liberados tienen que activar de nuevo con su link; no se borra ningún dato.
+async function liberarCelulares(i) {
+  syncDeptosDOM();
+  const d = deptos[i]; if (!d || !(d.ocupados || []).length) return;
+  if (!confirm(`¿Liberar los ${d.ocupados.length} celular(es) de ${tipoLow()} ${d.etiqueta}?\n\nVan a tener que activar de nuevo con su link. No se borra nada más.`)) return;
+  try {
+    const { db, fs } = await fbAdmin();
+    const key = llaveAdmin();
+    let ok = 0;
+    for (const s of d.ocupados) {
+      const sref = fs.doc(db, 'edificios', edId(), 'departamentos', d.id, 'dispositivos', s);
+      await fs.updateDoc(sref, { liberado: true, adminKey: key });
+      // La llave no debe quedar dentro del documento del celular liberado (ese celular puede leerlo): se borra enseguida
+      try { await fs.updateDoc(sref, { adminKey: fs.deleteField() }); } catch (e) { console.warn('Borrar llave del lugar:', e); }
+      try { await fs.setDoc(fs.doc(db, 'edificios', edId(), 'estados', d.id), { activado: true, [s]: false }, { merge: true }); } catch (e) {}
+      ok++;
+    }
+    d.ocupados = [];
+    localStorage.setItem('timbrear_edificios', JSON.stringify(edificios));
+    renderDeptos();
+    showToast(`🔓 ${ok} celular(es) liberado(s) de ${tipoLow()} ${d.etiqueta}`);
+  } catch (e) {
+    console.warn('Liberar celulares:', e);
+    showToast(e && e.code === 'permission-denied' ? '⚠️ No se pudo liberar: faltan las reglas v4 en Firebase o la llave no coincide' : '⚠️ No se pudo liberar (' + ((e && (e.code || e.message)) || 'sin conexión') + ')', 'error');
+  }
+}
+// Sube a Firebase el cupo de los deptos ya publicados cuando cambió (con la llave de administrador)
+async function subirCupos(ed) {
+  const pend = (ed.departamentos || []).filter(d => d.publicado && (d.cupoPub === undefined ? 2 : d.cupoPub) !== (d.cupo || 2));
+  if (!pend.length) return;
+  try {
+    const { db, fs } = await fbAdmin();
+    const key = llaveAdmin();
+    let n = 0;
+    for (const d of pend) {
+      await fs.updateDoc(fs.doc(db, 'edificios', ed.id, 'departamentos', d.id), { cupo: d.cupo || 2, adminKey: key });
+      d.cupoPub = d.cupo || 2; n++;
+    }
+    localStorage.setItem('timbrear_edificios', JSON.stringify(edificios));
+    showToast(`📱 Cupo actualizado en ${n} unidad(es)`);
+  } catch (e) {
+    console.warn('Subir cupos:', e);
+    showToast(e && e.code === 'permission-denied' ? '⚠️ El cupo quedó guardado aquí pero no se pudo subir: faltan las reglas v4 en Firebase' : '⚠️ No se pudo subir el cupo (' + ((e && (e.code || e.message)) || 'sin conexión') + ')', 'error');
+  }
 }
 
 function marcarEnviado(d) { d.enviado = true; }
@@ -1629,9 +1713,10 @@ async function publicarEdificio(ed) {
         await setDoc(dirRef, { etiqueta: d.etiqueta, piso });
       }
       d.publicado = true;
-      if (creado) nuevos++; else yaEstaban++;
+      if (creado) { nuevos++; d.cupoPub = d.cupo || 2; } else yaEstaban++;
     }
     localStorage.setItem('timbrear_edificios', JSON.stringify(edificios));
+    await subirCupos(ed);
     showToast(`☁️ Subido a Firebase: ${nuevos} deptos nuevos` + (yaEstaban ? `, ${yaEstaban} ya estaban` : ''));
   } catch (e) {
     console.warn('Publicar edificio:', e);
