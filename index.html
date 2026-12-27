@@ -124,12 +124,7 @@ a.op span,p.sub{color:var(--plata)!important}
 <img class="logo" src="/icon-192.png" alt="TimbreAR">
 <h1>TimbreAR</h1>
 <p class="sub">El portero virtual de tu edificio</p>
-<div class="menu">
-  <a class="op" href="/timbrear-admin.html"><b>🏢 Soy administrador</b><span>Consola del edificio: departamentos, residentes y llamadas</span></a>
-  <a class="op" href="/timbrear-residente.html"><b>🔔 Soy residente</b><span>Recibir el aviso cuando alguien toca el timbre</span></a>
-  <a class="op" href="/demo.html"><b>👋 Probar el timbre (demo completa)</b><span>Tocá un departamento y mirá, en el otro celular, cómo le llega al residente</span></a>
-  <a class="op" href="/ayuda/"><b>📖 Instructivo</b><span>Guía paso a paso para el administrador, el residente y la visita</span></a>
-</div>
+<p class="sub" style="margin-top:18px;max-width:300px">Para usarlo, abrí el link o escaneá el código QR que te dio tu edificio.</p>
 <script>
 // Si llega con parámetros de un QR o de una notificación, lo manda directo a la pantalla correcta
 (function(){
@@ -137,6 +132,15 @@ a.op span,p.sub{color:var(--plata)!important}
   if (/[?&]sesion=/.test(q)) { location.replace('/timbrear-residente.html' + q + location.hash); return; }
   if (/[?&]depto(Id)?=/.test(q)) { location.replace('/timbrear-residente.html' + q + location.hash); return; }
   if (/[?&]edificio=/.test(q)) { location.replace('/portero-virtual.html' + q + location.hash); return; }
+  // Si ya es una app instalada (íconos viejos que abren la raíz), lo lleva a lo suyo según lo que guardó ese celular
+  try {
+    var inst = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
+    if (inst) {
+      if (localStorage.getItem('timbrear_residente_actual')) { location.replace('/timbrear-residente.html'); return; }
+      var ed = JSON.parse(localStorage.getItem('timbrear_edificios') || '[]');
+      if (ed && ed.length) { location.replace('/timbrear-admin.html'); return; }
+    }
+  } catch (e) {}
 })();
 </script>
 </body>
