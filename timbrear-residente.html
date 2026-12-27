@@ -2,7 +2,8 @@
 <html lang="es">
 <!--
   ════════════════════════════════════════════════════════════
-  TIMBREAR — RESIDENTE — v1.3
+  TIMBREAR — RESIDENTE — v1.4
+  v1.4 (2026-12-27): si la app se abre SIN el link de activación (desde el ícono del celular o desde el aviso) ya no cae en el depto de prueba «7A»: recuerda el depto real que se activó en ese celular (clave timbrear_residente_actual; si falta, lo busca entre los guardados ignorando los de demo). Con link, manda el link como siempre. No toca Firebase ni datos.
   v1.3 (2026-12-26): al activar (y una vez al abrir quien ya había activado) publica edificios/{id}/estados/{depto} = {activado, activadoEn} para que la consola vea «Activado». No cambia nada más; si las reglas v3 no están publicadas, falla en silencio y reintenta al abrir.
   Fecha: 2026-11-08
   v1.2 (reparación): la función del sonido del timbre (reproducirSonidoMP3) estaba cortada a la mitad y la página no se podía ejecutar; se completó (reproduce notification.mp3 y, si el celular no lo deja, el ding-dong generado) y se agregó getDocs al import del historial.
@@ -1097,11 +1098,33 @@ a.op span,p.sub{color:var(--plata)!important}
   //  URL: residente.html?edificio=ID&depto=7A&deptoId=abc&nombre=Juan
   // ═══════════════════════════════════════════════════════
   const params       = new URLSearchParams(window.location.search);
-  const deptoParam   = params.get('depto')    || '7A';
-  const deptoId      = params.get('deptoId')  || deptoParam;
-  const nombreParam  = params.get('nombre')   || '';
-  const edificioId   = params.get('edificio') || 'demo';
-  const edificioNombreParam = params.get('edificioNombre') || 'Tu edificio';
+  // Sin link de activación (ícono del celular o toque en el aviso): se usa el depto real ya activado en este celular.
+  // Los guardados de demo/prueba se ignoran.
+  function identidadGuardada() {
+    try {
+      const a = JSON.parse(localStorage.getItem('timbrear_residente_actual') || 'null');
+      if (a && a.edificioId && a.edificioId !== 'demo' && a.deptoId) return a;
+    } catch (_) {}
+    let mejor = null;
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (!k || k.indexOf('timbrear_residente_') !== 0 || k === 'timbrear_residente_actual') continue;
+      try {
+        const r = JSON.parse(localStorage.getItem(k) || 'null');
+        if (!r || !r.edificioId || r.edificioId === 'demo' || !r.deptoId) continue;
+        const confirmado = !!localStorage.getItem('timbrear_estado_' + r.edificioId + '_' + r.deptoId);
+        if (!mejor || (confirmado && !mejor.confirmado)) mejor = { ...r, confirmado };
+      } catch (_) {}
+    }
+    return mejor;
+  }
+  const conLink      = params.has('depto') || params.has('deptoId') || params.has('edificio');
+  const guardada     = conLink ? null : identidadGuardada();
+  const deptoParam   = params.get('depto')    || (guardada && guardada.depto) || '7A';
+  const deptoId      = params.get('deptoId')  || (guardada && guardada.deptoId) || deptoParam;
+  const nombreParam  = params.get('nombre')   || (guardada && guardada.nombre) || '';
+  const edificioId   = params.get('edificio') || (guardada && guardada.edificioId) || 'demo';
+  const edificioNombreParam = params.get('edificioNombre') || (guardada && guardada.edificioNombre) || 'Tu edificio';
 
   // Pre-llenar pantalla de activación
   document.getElementById('act-depto').textContent    = deptoParam;
@@ -1140,6 +1163,7 @@ a.op span,p.sub{color:var(--plata)!important}
 
     residente = { nombre, depto: deptoParam, deptoId, edificioId, edificioNombre: edificioNombreParam };
     localStorage.setItem('timbrear_residente_' + deptoId, JSON.stringify(residente));
+    if (edificioId !== 'demo') localStorage.setItem('timbrear_residente_actual', JSON.stringify(residente));
 
     // Pedir permisos de notificaciones push
     await solicitarNotificaciones();
@@ -1508,6 +1532,7 @@ a.op span,p.sub{color:var(--plata)!important}
   //  INIT
   // ═══════════════════════════════════════════════════════
   if (residente) {
+    if (residente.edificioId && residente.edificioId !== 'demo') { try { localStorage.setItem('timbrear_residente_actual', JSON.stringify(residente)); } catch (_) {} }
     document.getElementById('inicio-nombre').textContent = residente.nombre;
     document.getElementById('inicio-depto').textContent  = residente.depto;
     showScreen('screen-inicio');
