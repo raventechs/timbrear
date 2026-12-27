@@ -206,6 +206,9 @@
       letter-spacing: 1px;
       line-height: 1;
     }
+    .dept-grid-ph { gap: 10px; }
+    .dept-btn-ph { padding: 22px 4px; min-height: 84px; justify-content: center; }
+    .dept-btn-ph .dept-btn-num { font-size: 38px; }
     .dept-btn-name {
       font-size: 10px;
       color: var(--plata);
@@ -850,7 +853,7 @@
         CONFIG.edificio = { nombre: "Edificio Demo", direccion: "" };
       } else {
         const data = edificioSnap.data();
-        CONFIG.edificio = { nombre: data.nombre, direccion: data.direccion || "" };
+        CONFIG.edificio = { nombre: data.nombre, direccion: data.direccion || "", distribucion: data.distribucion === 'pisos' ? 'pisos' : 'ph' };
       }
 
       // 2 — Leer el DIRECTORIO público (solo número de depto y piso; sin nombres, teléfonos ni tokens)
@@ -883,7 +886,7 @@
       }
       if (!CONFIG.departamentos.length) console.warn('Sin departamentos para mostrar');
       // Ordenar por etiqueta (1A, 1B, 2A, etc.)
-      CONFIG.departamentos.sort((a, b) => a.etiqueta.localeCompare(b.etiqueta));
+      CONFIG.departamentos.sort((a, b) => String(a.etiqueta).localeCompare(String(b.etiqueta), 'es', { numeric: true, sensitivity: 'base' }));
 
       document.getElementById('edificioNombre').textContent = CONFIG.edificio.nombre;
       renderDepartamentos();
@@ -938,28 +941,34 @@
       return;
     }
 
-    const pisos = {};
+    // PH (por defecto): una sola botonera de 3 columnas, ordenada por número, sin títulos de piso.
+    // Edificio con pisos: se agrupa por piso como antes.
+    const porPisos = CONFIG.edificio.distribucion === 'pisos';
+    const grupos = {};
     CONFIG.departamentos.forEach(d => {
-      if (!pisos[d.piso]) pisos[d.piso] = [];
-      pisos[d.piso].push(d);
+      const k = porPisos ? d.piso : '';
+      if (!grupos[k]) grupos[k] = [];
+      grupos[k].push(d);
     });
 
-    Object.entries(pisos).forEach(([piso, deptos]) => {
-      const label = document.createElement('p');
-      label.className = 'dept-piso-label';
-      label.textContent = piso;
-      wrap.appendChild(label);
+    Object.entries(grupos).forEach(([piso, deptos]) => {
+      if (porPisos) {
+        const label = document.createElement('p');
+        label.className = 'dept-piso-label';
+        label.textContent = piso;
+        wrap.appendChild(label);
+      }
 
       const grid = document.createElement('div');
-      grid.className = 'dept-grid';
+      grid.className = 'dept-grid' + (porPisos ? '' : ' dept-grid-ph');
       deptos.forEach(d => {
         const btn = document.createElement('button');
-        btn.className = 'dept-btn';
-        btn.innerHTML = `
-          <span class="dept-btn-icon">🏠</span>
-          <span class="dept-btn-num">${d.etiqueta}</span>
-          <span class="dept-btn-name">Depto</span>
-        `;
+        btn.className = 'dept-btn' + (porPisos ? '' : ' dept-btn-ph');
+        btn.setAttribute('aria-label', 'Llamar al departamento ' + d.etiqueta);
+        btn.innerHTML = porPisos
+          ? `<span class="dept-btn-icon">🏠</span><span class="dept-btn-num"></span><span class="dept-btn-name">Depto</span>`
+          : `<span class="dept-btn-num"></span>`;
+        btn.querySelector('.dept-btn-num').textContent = d.etiqueta;
         btn.onclick = () => startCall(d);
         grid.appendChild(btn);
       });
