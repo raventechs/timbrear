@@ -2,7 +2,8 @@
 <html lang="es">
 <!--
   ════════════════════════════════════════════════════════════
-  TIMBREAR — RESIDENTE — v1.2
+  TIMBREAR — RESIDENTE — v1.3
+  v1.3 (2026-12-26): al activar (y una vez al abrir quien ya había activado) publica edificios/{id}/estados/{depto} = {activado, activadoEn} para que la consola vea «Activado». No cambia nada más; si las reglas v3 no están publicadas, falla en silencio y reintenta al abrir.
   Fecha: 2026-11-08
   v1.2 (reparación): la función del sonido del timbre (reproducirSonidoMP3) estaba cortada a la mitad y la página no se podía ejecutar; se completó (reproduce notification.mp3 y, si el celular no lo deja, el ding-dong generado) y se agregó getDocs al import del historial.
   v1.2: PRUEBA DE 14 DÍAS SIN BLOQUEO. Si el edificio tiene demoHasta: cartel ámbar con los días y, al vencer, cartel rojo titilante fijo que no se puede cerrar con botón para activar por WhatsApp. Los edificios sin demoHasta no ven nada. Solo lee; no toca datos ni reglas.
@@ -878,7 +879,7 @@
   // ═══════════════════════════════════════════════════════
   import { initializeApp }   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
   import { getFirestore, doc, getDoc, collection, query, where, orderBy,
-           onSnapshot, addDoc, updateDoc, serverTimestamp, getDocs }
+           onSnapshot, addDoc, updateDoc, setDoc, serverTimestamp, getDocs }
                              from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
   import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
   import { getMessaging, getToken, onMessage } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-messaging.js";
@@ -1058,11 +1059,25 @@
     // Registrar token FCM para notificaciones push nativas
     await registrarPush(deptoId, edificioId);
 
+    // Estado público para que la consola del administrador vea «Activado» (sin datos privados)
+    await registrarEstado();
+
     document.getElementById('inicio-nombre').textContent = nombre;
     document.getElementById('inicio-depto').textContent  = deptoParam;
     showScreen('screen-inicio');
     escucharLlamadas();
   };
+
+  // v1.3: estado público edificios/{id}/estados/{depto} = {activado, activadoEn}. Si las reglas v3 todavía no están, no pasa nada y se reintenta al abrir.
+  async function registrarEstado() {
+    try {
+      await ensureAuth();
+      await setDoc(doc(db, 'edificios', edificioId, 'estados', deptoId), { activado: true, activadoEn: serverTimestamp() }, { merge: true });
+      localStorage.setItem('timbrear_estado_' + edificioId + '_' + deptoId, '1');
+    } catch (e) {
+      console.log('Estado no publicado todavía:', e.code || e.message);
+    }
+  }
 
   async function solicitarNotificaciones() {
     if ('Notification' in window) {
@@ -1398,6 +1413,8 @@
     document.getElementById('inicio-depto').textContent  = residente.depto;
     showScreen('screen-inicio');
     escucharLlamadas();
+    // Quienes ya activaron antes de esta versión: publican su estado una sola vez
+    if (!localStorage.getItem('timbrear_estado_' + edificioId + '_' + deptoId)) registrarEstado();
   }
 
   // ── P5: logError ──────────────────────────────────────

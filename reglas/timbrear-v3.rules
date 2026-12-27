@@ -1,0 +1,90 @@
+rules_version = '2';
+// TimbrAR — Reglas Firestore (conservadoras). Visitantes y residentes entran con sesión anónima y un link; el servidor de push usa Admin SDK.
+// Publicar en Firebase Console → proyecto timbrear-cdc41 → Firestore Database → Reglas → pegar TODO → Publicar.
+// Estas reglas NO borran ni modifican datos: solo controlan quién puede leer/escribir.
+// v2 (1/11/2026): los datos privados del departamento (nombre, teléfono y token de aviso) ya NO los puede leer ningún visitante.
+// La visita lee un directorio público (edificios/{id}/directorio) que solo tiene número de depto y piso.
+// v3 (26/12/2026): se AGREGA el registro público de estados edificios/{id}/estados/{depto} (solo «activado» y fecha, sin datos privados):
+// lo escribe el residente al activar y lo lee la consola del administrador para mostrar «Activado». Todo lo demás queda igual que v2.
+// ORDEN PARA PUBLICAR: 1) esperar a que se publique la app nueva; 2) abrir UNA vez el link del timbre del edificio (arma el directorio); 3) pegar estas reglas.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function logueado() { return request.auth != null; }
+    function esAdmin() {
+      return logueado()
+        && request.auth.token.email == 'rgaraventa@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+    function soloCambia(campos) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(campos);
+    }
+
+    // Edificios y departamentos: se crean desde la pantalla de configuración (solo alta); modifica el admin
+    // y el residente puede activar su depto / registrar su token de aviso.
+    match /edificios/{eid} {
+      allow read: if logueado();
+      allow create: if logueado();
+      allow update, delete: if esAdmin();
+
+      // Directorio público: solo etiqueta y piso (lo que ve la visita). No lleva nombre, teléfono ni token.
+      match /directorio/{did} {
+        allow read: if logueado();
+        allow create: if logueado() && request.resource.data.keys().hasOnly(['etiqueta','piso']);
+        allow update: if esAdmin();
+        allow delete: if esAdmin();
+      }
+
+      // Estados de activación (v3): público y sin datos privados. Cualquier sesión puede marcar «activado» y la consola lo lee.
+      match /estados/{did} {
+        allow read: if logueado();
+        allow create: if logueado()
+          && request.resource.data.keys().hasOnly(['activado','activadoEn','celulares'])
+          && request.resource.data.activado == true;
+        allow update: if logueado()
+          && soloCambia(['activado','activadoEn','celulares'])
+          && request.resource.data.activado == true;
+        allow delete: if esAdmin();
+      }
+
+      // Datos privados del departamento: solo los lee el administrador (el servidor de push usa Admin SDK y no pasa por acá)
+      match /departamentos/{did} {
+        allow read: if esAdmin();
+        allow create: if logueado();
+        allow update: if esAdmin()
+          || (logueado() && soloCambia(['fcmToken','tokenEn','activado','nombreReal','activadoEn']));
+        allow delete: if esAdmin();
+      }
+    }
+
+    // Sesiones de llamada: el visitante crea "llamando"; luego solo cambian estado y datos de la llamada
+    match /sesiones/{sid} {
+      allow read: if logueado();
+      allow create: if logueado()
+        && request.resource.data.estado == 'llamando'
+        && request.resource.data.keys().hasOnly(['edificioId','edificioNombre','deptoId','deptoEtiqueta','estado','creadaEn']);
+      allow update: if logueado()
+        && soloCambia(['estado','motivoRechazo','puertaAbierta','abiertaEn','fotoUrl','fotoEn'])
+        && request.resource.data.estado in ['llamando','activa','rechazada','finalizada'];
+      allow delete: if esAdmin();
+
+      match /mensajes/{mid} {
+        allow read: if logueado();
+        allow create: if logueado() && request.resource.data.size() <= 12;
+        allow update, delete: if false;
+      }
+    }
+
+    match /fcmTokens/{id} {
+      allow create: if logueado();
+      allow read, delete: if esAdmin();
+    }
+
+    match /errores/{id} {
+      allow create: if logueado();
+      allow read, delete: if esAdmin();
+    }
+
+    match /{path=**} { allow read, write: if false; }
+  }
+}

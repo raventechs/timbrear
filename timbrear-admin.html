@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <!-- TimbreAr Admin 1.3 — 2026-12-26 — CÓDIGO ÚNICO POR DEPTO + LINKS REALES: cada depto tiene un código al azar (6 caracteres) y un link personal real del residente; botones «WhatsApp» y «Copiar mensaje» por fila; «Enviar a todos» abre una cola para mandar de a uno; nombre y WhatsApp visibles en el celular (antes se escondían en pantallas chicas); cupo de celulares por depto (2 incluidos, +1 con plus); al guardar sube el edificio, los deptos y el directorio a Firebase SOLO creando lo que no existe (nunca modifica ni borra datos); QR del visitante con el link real. Teléfonos y nombres quedan solo en este navegador. — 1.2 (2026-11-08) — PRUEBA 14 DÍAS: el edificio en «Período de prueba» arranca con 14 días (demoHasta) y la tabla muestra los días, con botones «Activar cliente» y «+7 días». Hoy guarda solo en este navegador (igual que el resto de la consola); cuando los edificios pasen a la base, el campo viaja igual. — BACKUP (no tenía): automático diario + manual + restaurar en el Dashboard. -->
+  <!-- TimbreAr Admin 1.3.1 — 2026-12-26 — ESTADO «ACTIVADO»: el admin lee el registro público de estados (edificios/{id}/estados, solo activado y fecha, sin datos privados) y marca los deptos que activaron; botón «Actualizar estados» y chequeo al abrir. Requiere publicar las reglas v3 (una vez). — 1.3 (2026-12-26) — CÓDIGO ÚNICO POR DEPTO + LINKS REALES: cada depto tiene un código al azar (6 caracteres) y un link personal real del residente; botones «WhatsApp» y «Copiar mensaje» por fila; «Enviar a todos» abre una cola para mandar de a uno; nombre y WhatsApp visibles en el celular (antes se escondían en pantallas chicas); cupo de celulares por depto (2 incluidos, +1 con plus); al guardar sube el edificio, los deptos y el directorio a Firebase SOLO creando lo que no existe (nunca modifica ni borra datos); QR del visitante con el link real. Teléfonos y nombres quedan solo en este navegador. — 1.2 (2026-11-08) — PRUEBA 14 DÍAS: el edificio en «Período de prueba» arranca con 14 días (demoHasta) y la tabla muestra los días, con botones «Activar cliente» y «+7 días». Hoy guarda solo en este navegador (igual que el resto de la consola); cuando los edificios pasen a la base, el campo viaja igual. — BACKUP (no tenía): automático diario + manual + restaurar en el Dashboard. -->
   <title>TimbreAr — Consola Admin</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Bebas+Neue&display=swap" rel="stylesheet" />
@@ -751,6 +751,7 @@
             <button class="btn btn-outline btn-sm" onclick="addDepto()">+ Agregar depto</button>
             <button class="btn btn-outline btn-sm" onclick="addPiso()">+ Agregar piso completo</button>
             <button class="btn btn-outline btn-sm" onclick="importarCSV()">📋 Importar desde lista</button>
+            <button class="btn btn-outline btn-sm" onclick="sincronizarEstados(true)">🔄 Actualizar estados</button>
           </div>
 
           <!-- Encabezado columnas -->
@@ -801,7 +802,10 @@
             <div class="section-title">Estado de activaciones</div>
             <div class="section-sub">Residentes que activaron su timbre virtual</div>
           </div>
-          <button class="btn btn-outline" onclick="reenviarPendientes()">🔁 Reenviar pendientes</button>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="btn btn-outline" onclick="sincronizarEstados(true)">🔄 Actualizar estados</button>
+            <button class="btn btn-outline" onclick="reenviarPendientes()">🔁 Reenviar pendientes</button>
+          </div>
         </div>
         <div class="table-wrap" id="activaciones-table">
           <div class="empty">
@@ -1107,6 +1111,41 @@ function resetForm() {
   document.getElementById('f-estado').value = 'activo';
   document.getElementById('formTitle').textContent = 'Nuevo edificio';
   renderDeptos();
+}
+
+// ═══════════════════════════════════════════════════════
+//  ESTADOS DE ACTIVACIÓN (1.3.1)
+//  El residente, al activar, escribe edificios/{id}/estados/{depto} = {activado, activadoEn} (registro público sin datos privados).
+//  El admin lo lee y marca «Activado». Solo marca como activado; nunca desmarca ni escribe nada.
+// ═══════════════════════════════════════════════════════
+async function sincronizarEstados(manual) {
+  const lista = edificios.filter(e => (e.departamentos || []).some(d => d.publicado));
+  if (!lista.length) { if (manual) showToast('Todavía no hay edificios subidos a Firebase', 'error'); return; }
+  const G = 'https://www.gstatic.com/firebasejs/10.12.0/';
+  try {
+    const [{ initializeApp, getApps }, { getAuth, signInAnonymously }, fs] = await Promise.all([
+      import(G + 'firebase-app.js'), import(G + 'firebase-auth.js'), import(G + 'firebase-firestore.js')
+    ]);
+    const app = getApps().length ? getApps()[0] : initializeApp(FB_CFG);
+    const auth = getAuth(app);
+    if (!auth.currentUser) await signInAnonymously(auth);
+    const db = fs.getFirestore(app);
+    let cambios = 0;
+    for (const ed of lista) {
+      const snap = await fs.getDocs(fs.collection(db, 'edificios', ed.id, 'estados'));
+      const act = new Set();
+      snap.forEach(x => { if (x.data().activado) act.add(String(x.id)); });
+      (ed.departamentos || []).forEach(d => { if (act.has(String(d.id)) && !d.activado) { d.activado = true; cambios++; } });
+      if (editandoId === ed.id) deptos.forEach(d => { if (act.has(String(d.id))) d.activado = true; });
+    }
+    localStorage.setItem('timbrear_edificios', JSON.stringify(edificios));
+    renderDashboard(); renderEdificiosTable(); renderActivaciones();
+    if (document.getElementById('view-nuevo-edificio').classList.contains('active')) renderDeptos();
+    if (manual || cambios) showToast(cambios ? `✅ ${cambios} depto(s) activaron su timbre` : 'Sin novedades: los estados están al día');
+  } catch (e) {
+    console.warn('Sincronizar estados:', e);
+    if (manual) showToast(e && e.code === 'permission-denied' ? '⚠️ Falta publicar las reglas v3 en Firebase' : '⚠️ No se pudo actualizar (' + ((e && (e.code || e.message)) || 'sin conexión') + ')', 'error');
+  }
 }
 
 // ── Utilidades de departamentos (1.3) ──
@@ -1607,6 +1646,7 @@ function showToast(msg, type = 'success') {
 // ═══════════════════════════════════════════════════════
 renderDashboard();
 chequearBackupDiario();
+sincronizarEstados(false);
 
 // ═══════════════════════════════════════════════════════
 //  HISTORIAL DE VISITAS — lee colección 'sesiones'
