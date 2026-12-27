@@ -2,7 +2,8 @@
 <html lang="es">
 <!--
   ════════════════════════════════════════════════════════════
-  TIMBREAR — RESIDENTE — v1.6
+  TIMBREAR — RESIDENTE — v1.6.1
+  v1.6.1 (2026-12-27): ARREGLO «llama pero no me deja atender» (2.ª llamada del día): atenderLlamada() buscaba un elemento del chat que la 1.ª atención ya había reemplazado, daba error y no abría la llamada. Ahora no lo necesita. Además: tras «Abrir puerta» el regreso automático a inicio (6 s) ya no te saca de una llamada nueva, y el temporizador de 40 s del cartel es uno solo.
   v1.6 (2026-12-27): muestra cómo se llaman las unidades del edificio (Unidad 6, Casa 3, Departamento 7A…). Viene en el link (?tipo=), se guarda en el celular y, si falta, se lee del edificio. Sin cambios en datos ni reglas.
   v1.5 (2026-12-27): si la app se abre sin link y no hay un depto real activado en ese celular, muestra una pantalla clara («Abrí el link que te mandó el administrador») en lugar del depto de prueba 7A. Solo se reconoce un depto guardado si fue confirmado (v1.3 en adelante) o si es el «actual». La demo con 7A solo con ?demo=1.
   v1.4 (2026-12-27): si la app se abre SIN el link de activación (desde el ícono del celular o desde el aviso) ya no cae en el depto de prueba «7A»: recuerda el depto real que se activó en ese celular (clave timbrear_residente_actual; si falta, lo busca entre los guardados ignorando los de demo). Con link, manda el link como siempre. No toca Firebase ni datos.
@@ -1193,6 +1194,8 @@ a.op span,p.sub{color:var(--plata)!important}
     })();
   }
   let sesionActiva = null;
+  let _volverTimer = null;   // regreso automático a inicio tras abrir la puerta
+  let _overlayTimer = null;  // pasa del cartel de llamada a la pantalla del timbre a los 40 s
   let sesionUnsub  = null;
   let chatUnsub    = null;
   let isRecording  = false;
@@ -1298,6 +1301,7 @@ a.op span,p.sub{color:var(--plata)!important}
     document.getElementById('timbre-edificio').textContent = sesion.edificioNombre || edificioNombreParam;
     document.getElementById('notif-sub').textContent = `${tipoU} ${deptoParam} · ${sesion.edificioNombre || edificioNombreParam}`;
 
+    if (_volverTimer) { clearTimeout(_volverTimer); _volverTimer = null; }
     reproducirTimbre();
     mostrarNotificacion();
 
@@ -1311,7 +1315,9 @@ a.op span,p.sub{color:var(--plata)!important}
       notif.onclick = () => { irATimbre(); notif.close(); };
     }
 
-    setTimeout(() => {
+    if (_overlayTimer) clearTimeout(_overlayTimer);
+    _overlayTimer = setTimeout(() => {
+      _overlayTimer = null;
       if (document.getElementById('notifOverlay').classList.contains('show')) {
         detenerTimbre();
         ocultarNotificacion();
@@ -1329,7 +1335,9 @@ a.op span,p.sub{color:var(--plata)!important}
     document.getElementById('notif-sub').textContent = `${tipoU} ${deptoParam} · ${edificioNombreParam}`;
     mostrarNotificacion();
     reproducirTimbre();
-    setTimeout(() => {
+    if (_overlayTimer) clearTimeout(_overlayTimer);
+    _overlayTimer = setTimeout(() => {
+      _overlayTimer = null;
       if (document.getElementById('notifOverlay').classList.contains('show')) {
         detenerTimbre();
         ocultarNotificacion();
@@ -1387,7 +1395,6 @@ a.op span,p.sub{color:var(--plata)!important}
   window.atenderLlamada = async () => {
     detenerTimbre();
     // Ir al chat INMEDIATAMENTE
-    document.getElementById('chat-depto-ref').textContent = deptoParam;
     const msgs = document.getElementById('chatMsgs');
     msgs.innerHTML = `<div class="msg msg-system">Llamada conectada · ${tipoU} ${deptoParam}</div>`;
     showScreen('screen-chat-residente');
@@ -1571,8 +1578,15 @@ a.op span,p.sub{color:var(--plata)!important}
       });
     }
     if (chatUnsub) { chatUnsub(); chatUnsub = null; }
+    sesionActiva = null;
     showScreen('screen-abierto');
-    setTimeout(() => volverInicio(), 6000);
+    if (_volverTimer) clearTimeout(_volverTimer);
+    _volverTimer = setTimeout(() => {
+      _volverTimer = null;
+      // solo vuelve si sigue en «puerta abierta»: nunca te saca de una llamada nueva
+      const act = document.querySelector('.screen.active');
+      if (act && act.id === 'screen-abierto') volverInicio();
+    }, 6000);
   };
 
   window.volverInicio = () => { showScreen('screen-inicio'); if (typeof cargarHistorialVisitas === 'function') cargarHistorialVisitas(); };
