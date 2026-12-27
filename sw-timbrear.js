@@ -1,5 +1,5 @@
 // sw-timbrear.js — Service Worker TimbreAR
-const CACHE = 'timbrear-v1.3';
+const CACHE = 'timbrear-v1.4';
 const SHELL = [
   '/portero-virtual.html',
   '/timbrear-residente.html',
