@@ -66,3 +66,6 @@ self.addEventListener("notificationclick", (event) => {
     })
   );
 });
+
+// Hace instalable la app del residente (no intercepta nada)
+self.addEventListener("fetch", () => {});

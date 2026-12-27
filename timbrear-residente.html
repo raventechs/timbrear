@@ -2,7 +2,8 @@
 <html lang="es">
 <!--
   ════════════════════════════════════════════════════════════
-  TIMBREAR — RESIDENTE — v1.9
+  TIMBREAR — RESIDENTE — v2.0
+  v2.0 (2026-12-27): ÍCONO PROPIO DEL RESIDENTE: la app ahora es instalable por sí sola (manifest propio) y el ícono nace con el link y el código de la unidad adentro, así abre siempre la unidad correcta aunque el celular guarde por separado lo del ícono y lo de Chrome. Ya no comparte ícono con el admin. No toca Firebase ni datos.
   v1.9 (2026-12-27): TARJETA «ESTADO DEL AVISO» en el inicio: muestra permiso de notificaciones, registro del celular, código de aviso y guardado en la unidad (con el error exacto si algo falla), botón «Reparar aviso», botón «Probar aviso ahora» (cuenta 10 s para salir de la app) y pasos guiados para Xiaomi. Además renueva el aviso en cada apertura aunque el link no traiga código. Causa: el Worker no encontraba ningún token guardado de la unidad 6.
   v1.8 (2026-12-27): ARREGLO «llama pero no me deja atender» (2.ª llamada del día): atenderLlamada() buscaba un elemento del chat que la 1.ª atención ya había reemplazado, daba error y no abría la llamada ni la marcaba como activa. Ahora no lo necesita. Además: tras «Abrir puerta» el regreso automático a inicio (6 s) ya no te saca de una llamada nueva, y el temporizador de 40 s del cartel es uno solo.
   v1.7 (2026-12-27): CELULARES POR UNIDAD (hasta 4). Cada celular que activa ocupa un lugar (d1…d4) en edificios/{id}/departamentos/{unidad}/dispositivos; se acepta solo con el código del link y dentro del cupo (2 incluidos, 3.º y 4.º los habilita el admin). Si el cupo está completo o el link no es el correcto, muestra un mensaje claro y NO pisa el aviso del otro celular. El campo viejo fcmToken sigue actualizándose (compatibilidad). Requiere las reglas v4; con las reglas anteriores sigue funcionando como antes.
@@ -28,6 +29,24 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>TimbreAr — Mi Timbre</title>
+  <meta name="theme-color" content="#12161D" />
+  <link rel="icon" href="/icon-192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/icon-512-apple-180.png" />
+  <link rel="manifest" id="rt-manifest" href="/manifest-residente.json" />
+  <script>
+  // v2.0: el ícono instalado nace con el link y el código de ESTA unidad adentro (no depende de lo que guarde Chrome)
+  (function () {
+    try {
+      var q = new URLSearchParams(location.search), ed = q.get('edificio'), de = q.get('depto'), co = q.get('codigo');
+      if (!ed || !de || !co) return;
+      var o = location.origin;
+      var m = { name: 'TimbreAR', short_name: 'TimbreAR', id: '/app-residente/' + ed + '/' + de, start_url: location.href, scope: o + '/',
+        display: 'standalone', background_color: '#12161D', theme_color: '#12161D', lang: 'es',
+        icons: [{ src: o + '/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' }, { src: o + '/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' }, { src: o + '/icon-512-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }] };
+      document.getElementById('rt-manifest').href = URL.createObjectURL(new Blob([JSON.stringify(m)], { type: 'application/manifest+json' }));
+    } catch (e) {}
+  })();
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Bebas+Neue&display=swap" rel="stylesheet" />
   <style>

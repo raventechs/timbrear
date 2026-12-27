@@ -1,0 +1,31 @@
+{
+  "display": "standalone",
+  "background_color": "#12161D",
+  "theme_color": "#12161D",
+  "lang": "es",
+  "scope": "/",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "name": "TimbreAR",
+  "short_name": "TimbreAR",
+  "id": "/app-residente",
+  "start_url": "/timbrear-residente.html"
+}
