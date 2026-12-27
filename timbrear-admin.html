@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <!-- TimbreAr Admin 1.5.0 — 2026-12-27 — DISTRIBUCIÓN PH O PISOS: nuevo selector en el edificio (PH = botonera de 3 columnas sin pisos, ordenada por número; Edificio con pisos = como antes); los deptos se ordenan por número real (5, 6, … 16) y «Agregar depto» acepta varios números juntos. v1.4.0 (26/12): MENÚ EN CELULAR + QR EN PANTALLA: botón ☰ que abre el menú lateral (antes quedaba oculto y no se llegaba a Códigos QR, Activaciones ni Historial); el QR de cada edificio se genera dentro de la app (librería qrcode-generator, MIT, incluida en este archivo, sin sitios externos), con descargar PNG para imprimir, copiar link y «Probar como visita». — 1.3.1 (2026-12-26) — ESTADO «ACTIVADO»: el admin lee el registro público de estados (edificios/{id}/estados, solo activado y fecha, sin datos privados) y marca los deptos que activaron; botón «Actualizar estados» y chequeo al abrir. Requiere publicar las reglas v3 (una vez). — 1.3 (2026-12-26) — CÓDIGO ÚNICO POR DEPTO + LINKS REALES: cada depto tiene un código al azar (6 caracteres) y un link personal real del residente; botones «WhatsApp» y «Copiar mensaje» por fila; «Enviar a todos» abre una cola para mandar de a uno; nombre y WhatsApp visibles en el celular (antes se escondían en pantallas chicas); cupo de celulares por depto (2 incluidos, +1 con plus); al guardar sube el edificio, los deptos y el directorio a Firebase SOLO creando lo que no existe (nunca modifica ni borra datos); QR del visitante con el link real. Teléfonos y nombres quedan solo en este navegador. — 1.2 (2026-11-08) — PRUEBA 14 DÍAS: el edificio en «Período de prueba» arranca con 14 días (demoHasta) y la tabla muestra los días, con botones «Activar cliente» y «+7 días». Hoy guarda solo en este navegador (igual que el resto de la consola); cuando los edificios pasen a la base, el campo viaja igual. — BACKUP (no tenía): automático diario + manual + restaurar en el Dashboard. -->
+  <!-- TimbreAr Admin 1.6.0 — 2026-12-27 — NOMBRE DE LA UNIDAD: selector «Cómo se llaman las unidades» (Departamento, Unidad, Casa, Local, Oficina, Lote) por edificio; se muestra en las tarjetas, en el link y en el mensaje de WhatsApp; se publica en el edificio (y se intenta completar en los ya existentes, sin romper nada si las reglas aún no lo permiten). v1.5.0 (27/12): DISTRIBUCIÓN PH O PISOS: nuevo selector en el edificio (PH = botonera de 3 columnas sin pisos, ordenada por número; Edificio con pisos = como antes); los deptos se ordenan por número real (5, 6, … 16) y «Agregar depto» acepta varios números juntos. v1.4.0 (26/12): MENÚ EN CELULAR + QR EN PANTALLA: botón ☰ que abre el menú lateral (antes quedaba oculto y no se llegaba a Códigos QR, Activaciones ni Historial); el QR de cada edificio se genera dentro de la app (librería qrcode-generator, MIT, incluida en este archivo, sin sitios externos), con descargar PNG para imprimir, copiar link y «Probar como visita». — 1.3.1 (2026-12-26) — ESTADO «ACTIVADO»: el admin lee el registro público de estados (edificios/{id}/estados, solo activado y fecha, sin datos privados) y marca los deptos que activaron; botón «Actualizar estados» y chequeo al abrir. Requiere publicar las reglas v3 (una vez). — 1.3 (2026-12-26) — CÓDIGO ÚNICO POR DEPTO + LINKS REALES: cada depto tiene un código al azar (6 caracteres) y un link personal real del residente; botones «WhatsApp» y «Copiar mensaje» por fila; «Enviar a todos» abre una cola para mandar de a uno; nombre y WhatsApp visibles en el celular (antes se escondían en pantallas chicas); cupo de celulares por depto (2 incluidos, +1 con plus); al guardar sube el edificio, los deptos y el directorio a Firebase SOLO creando lo que no existe (nunca modifica ni borra datos); QR del visitante con el link real. Teléfonos y nombres quedan solo en este navegador. — 1.2 (2026-11-08) — PRUEBA 14 DÍAS: el edificio en «Período de prueba» arranca con 14 días (demoHasta) y la tabla muestra los días, con botones «Activar cliente» y «+7 días». Hoy guarda solo en este navegador (igual que el resto de la consola); cuando los edificios pasen a la base, el campo viaja igual. — BACKUP (no tenía): automático diario + manual + restaurar en el Dashboard. -->
   <title>TimbreAr — Consola Admin</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Bebas+Neue&display=swap" rel="stylesheet" />
@@ -340,6 +340,7 @@
       flex-wrap: wrap;
     }
     .deptos-list { display: flex; flex-direction: column; gap: 8px; }
+    .tipo-mini { display:block; font-family:'Inter',sans-serif; font-size:9px; letter-spacing:1.5px; text-transform:uppercase; color:var(--plata); line-height:1.1; margin-bottom:2px; }
     .depto-row {
       display: grid;
       grid-template-columns: 70px 1fr 1fr 110px auto;
@@ -846,6 +847,17 @@ a.op span,p.sub{color:var(--plata)!important}
               <input type="text" id="f-ciudad" placeholder="Buenos Aires" />
             </div>
             <div class="field">
+              <label>Cómo se llaman las unidades</label>
+              <select id="f-tipo" onchange="syncDeptosDOM();renderDeptos()">
+                <option value="Departamento">Departamento</option>
+                <option value="Unidad">Unidad</option>
+                <option value="Casa">Casa</option>
+                <option value="Local">Local</option>
+                <option value="Oficina">Oficina</option>
+                <option value="Lote">Lote</option>
+              </select>
+            </div>
+            <div class="field">
               <label>Distribución del edificio</label>
               <select id="f-distrib">
                 <option value="ph">PH / casas: botonera sin pisos</option>
@@ -1251,6 +1263,7 @@ function resetForm() {
   document.getElementById('f-dir').value = '';
   document.getElementById('f-ciudad').value = '';
   document.getElementById('f-distrib').value = 'ph';
+  document.getElementById('f-tipo').value = 'Departamento';
   document.getElementById('f-plan').value = 'basico';
   document.getElementById('f-estado').value = 'activo';
   document.getElementById('formTitle').textContent = 'Nuevo edificio';
@@ -1325,15 +1338,18 @@ function syncDeptosDOM() {
     if (deptos[i] && inp[1]) deptos[i].telefono = inp[1].value;
   });
 }
+// Palabra elegida para las unidades del edificio que se está editando
+function tipoU() { const el = document.getElementById('f-tipo'); return (el && el.value) || 'Departamento'; }
+function tipoLow() { return tipoU().toLowerCase(); }
 function linkDe(d) {
   const p = new URLSearchParams();
   p.set('edificio', edId()); p.set('depto', d.etiqueta); p.set('deptoId', d.id);
   if (d.nombre) p.set('nombre', d.nombre);
-  p.set('edificioNombre', nombreEd()); p.set('codigo', d.codigo);
+  p.set('edificioNombre', nombreEd()); p.set('codigo', d.codigo); p.set('tipo', tipoU());
   return RESIDENTE_BASE + '?' + p.toString();
 }
 function mensajeDe(d) {
-  return `Hola${d.nombre ? ' ' + d.nombre : ''} 👋\n\nTe damos la bienvenida a *TimbreAr*, el portero virtual de *${nombreEd()}*.\n\n👉 Tocá este link para activar tu timbre del depto ${d.etiqueta}:\n${linkDe(d)}\n\nEs personal, no lo compartas. Una vez que lo abrís, quedás listo para recibir las visitas en tu celular.\n\n_TimbreAr — Portero virtual inteligente_`;
+  return `Hola${d.nombre ? ' ' + d.nombre : ''} 👋\n\nTe damos la bienvenida a *TimbreAr*, el portero virtual de *${nombreEd()}*.\n\n👉 Tocá este link para activar tu timbre de ${tipoLow()} ${d.etiqueta}:\n${linkDe(d)}\n\nEs personal, no lo compartas. Una vez que lo abrís, quedás listo para recibir las visitas en tu celular.\n\n_TimbreAr — Portero virtual inteligente_`;
 }
 // WhatsApp Argentina: 54 + 9 + código de área + número (sin 0 ni 15)
 function telWA(raw) {
@@ -1381,7 +1397,7 @@ function renderDeptos() {
       : `<div class="depto-status d-st"><div class="dot dot-gris"></div><span style="color:var(--plata)">Pendiente</span></div>`;
     const plus = d.cupo > 2 ? ` · plus +${d.cupo - 2}` : '';
     return `<div class="depto-row">
-      <div class="depto-etiqueta d-et">${esc(d.etiqueta) || '—'}</div>
+      <div class="depto-etiqueta d-et"><span class="tipo-mini">${esc(tipoU())}</span>${esc(d.etiqueta) || '—'}</div>
       <input type="text" placeholder="Nombre del residente" value="${esc(d.nombre)}"
         oninput="deptos[${i}].nombre = this.value" class="depto-name-col d-nom" />
       <input type="tel" inputmode="tel" placeholder="WhatsApp (ej: 11 5555 1234)" value="${esc(d.telefono)}"
@@ -1418,7 +1434,7 @@ function waUno(i) {
   syncDeptosDOM(); prepararDeptos();
   const d = deptos[i]; if (!d) return;
   const tel = telWA(d.telefono);
-  if (!tel) { showToast(`⚠️ Revisá el WhatsApp del depto ${d.etiqueta}: escribilo con código de área, sin 0 ni 15`, 'error'); return; }
+  if (!tel) { showToast(`⚠️ Revisá el WhatsApp de ${tipoLow()} ${d.etiqueta}: escribilo con código de área, sin 0 ni 15`, 'error'); return; }
   window.open(`https://wa.me/${tel}?text=${encodeURIComponent(mensajeDe(d))}`, '_blank');
   marcarEnviado(d);
   renderDeptos();
@@ -1428,7 +1444,7 @@ function copiarMensaje(i) {
   syncDeptosDOM(); prepararDeptos();
   const d = deptos[i]; if (!d) return;
   copiarTexto(mensajeDe(d)).then(
-    () => showToast(`📋 Mensaje del depto ${d.etiqueta} copiado, con su link y código`),
+    () => showToast(`📋 Mensaje de ${tipoLow()} ${d.etiqueta} copiado, con su link y código`),
     () => showToast('⚠️ No se pudo copiar. Probá de nuevo', 'error'));
 }
 
@@ -1472,7 +1488,7 @@ function confirmarPiso() {
 function removeDepto(i) {
   syncDeptosDOM();
   const d = deptos[i];
-  if (!d || !confirm(`¿Quitar el depto ${d.etiqueta}${d.nombre ? ' (' + d.nombre + ')' : ''} de la lista?`)) return;
+  if (!d || !confirm(`¿Quitar ${tipoLow()} ${d.etiqueta}${d.nombre ? ' (' + d.nombre + ')' : ''} de la lista?`)) return;
   deptos.splice(i, 1);
   renderDeptos();
 }
@@ -1522,6 +1538,7 @@ function guardarEdificio() {
     direccion,
     ciudad: document.getElementById('f-ciudad').value.trim(),
     distribucion: document.getElementById('f-distrib').value,
+    tipoUnidad: document.getElementById('f-tipo').value,
     plan: document.getElementById('f-plan').value,
     estado: document.getElementById('f-estado').value,
     departamentos: deptos.map(d => ({ ...d })),
@@ -1577,13 +1594,19 @@ async function publicarEdificio(ed) {
     const auth = getAuth(app);
     if (!auth.currentUser) await signInAnonymously(auth);
     const db = fs.getFirestore(app);
-    const { doc, getDoc, setDoc, serverTimestamp } = fs;
+    const { doc, getDoc, setDoc, updateDoc, serverTimestamp } = fs;
 
     // Edificio: se crea solo si no existe
     const edRef = doc(db, 'edificios', ed.id);
-    if (!(await getDoc(edRef)).exists()) {
+    const edExiste = (await getDoc(edRef)).exists();
+    if (edExiste) {
+      // Edificio ya publicado: se intenta completar solo la distribución y el nombre de la unidad.
+      // Si las reglas todavía no lo permiten, se ignora sin ningún efecto (no se toca nada más).
+      try { await updateDoc(edRef, { distribucion: ed.distribucion || 'ph', tipoUnidad: ed.tipoUnidad || 'Departamento' }); } catch (e) { /* permission-denied: queda como estaba */ }
+    }
+    if (!edExiste) {
       await setDoc(edRef, {
-        nombre: ed.nombre, direccion: ed.direccion || '', ciudad: ed.ciudad || '', distribucion: ed.distribucion || 'ph', plan: ed.plan, estado: ed.estado,
+        nombre: ed.nombre, direccion: ed.direccion || '', ciudad: ed.ciudad || '', distribucion: ed.distribucion || 'ph', tipoUnidad: ed.tipoUnidad || 'Departamento', plan: ed.plan, estado: ed.estado,
         demoHasta: ed.demoHasta || null, creadoEn: serverTimestamp()
       });
     }
@@ -1640,6 +1663,7 @@ function editarEdificio(id) {
   document.getElementById('f-dir').value = e.direccion;
   document.getElementById('f-ciudad').value = e.ciudad || '';
   document.getElementById('f-distrib').value = e.distribucion || 'ph';
+  document.getElementById('f-tipo').value = e.tipoUnidad || 'Departamento';
   document.getElementById('f-plan').value = e.plan;
   document.getElementById('f-estado').value = e.estado;
   document.getElementById('formTitle').textContent = `Editando: ${e.nombre}`;
@@ -1662,7 +1686,7 @@ function previewWA() {
   syncDeptosDOM(); prepararDeptos();
   const d = deptos[0];
   if (!d) { showToast('⚠️ Agregá al menos un departamento', 'error'); return; }
-  document.getElementById('waPreviewSub').textContent = `Ejemplo con el depto ${d.etiqueta}. Cada vecino recibe su propio link y su código único.`;
+  document.getElementById('waPreviewSub').textContent = `Ejemplo con ${tipoLow()} ${d.etiqueta}. Cada vecino recibe su propio link y su código único.`;
   document.getElementById('waPreviewText').textContent = mensajeDe(d);
   openModal('modalWA');
 }

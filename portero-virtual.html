@@ -808,8 +808,8 @@ a.op span,p.sub{color:var(--plata)!important}
       </svg>
     </div>
     <h1 class="welcome-title">Timbre<span style="color:var(--dorado)">Ar</span></h1>
-    <p class="welcome-sub">Seleccioná el departamento al que querés llamar</p>
-    <button class="btn-primary" onclick="goToDeptos()">VER DEPARTAMENTOS</button>
+    <p class="welcome-sub" id="wsub">Seleccioná el departamento al que querés llamar</p>
+    <button class="btn-primary" id="btnVer" onclick="goToDeptos()">VER DEPARTAMENTOS</button>
   </div>
 </div>
 
@@ -818,7 +818,7 @@ a.op span,p.sub{color:var(--plata)!important}
   <div class="dept-header">
     <p class="dept-header-label">Timbre<span style="color:var(--dorado)">Ar</span></p>
     <h2 class="dept-header-title" id="edificioNombre2">EDIFICIO</h2>
-    <p class="dept-header-sub">Tocá el departamento que querés llamar</p>
+    <p class="dept-header-sub" id="dhSub">Tocá el departamento que querés llamar</p>
   </div>
   <div class="dept-grid-wrap" id="deptGridWrap">
     <!-- Se genera dinámicamente -->
@@ -836,7 +836,7 @@ a.op span,p.sub{color:var(--plata)!important}
     <div>
       <p class="edificio-badge" style="font-family:'Bebas Neue';font-size:16px;letter-spacing:2px;">Timbre<span style="color:var(--dorado2)">Ar</span></p>
       <p class="edificio-badge" style="margin-top:4px;">Llamando a</p>
-      <h2 class="calling-dept">DEPTO <span id="callingDept">2B</span></h2>
+      <h2 class="calling-dept"><span class="tipo-up">DEPTO</span> <span id="callingDept">2B</span></h2>
     </div>
     <p class="calling-status">Aguardá un momento
       <span class="calling-dots"><span>.</span><span>.</span><span>.</span></span>
@@ -850,7 +850,7 @@ a.op span,p.sub{color:var(--plata)!important}
   <div class="chat-header">
     <div class="chat-avatar-sm" id="chatAvatar">2B</div>
     <div class="chat-header-info">
-      <p class="chat-header-name">Depto <span id="chatDeptName">2B</span></p>
+      <p class="chat-header-name"><span class="tipo-txt">Depto</span> <span id="chatDeptName">2B</span></p>
       <p class="chat-header-status">Conectado</p>
     </div>
   </div>
@@ -866,7 +866,7 @@ a.op span,p.sub{color:var(--plata)!important}
   </div>
 
   <div class="chat-messages" id="chatMessages">
-    <div class="msg msg-system">Conectado con Depto <span class="chat-dept-ref">2B</span></div>
+    <div class="msg msg-system">Conectado con <span class="tipo-txt">Depto</span> <span class="chat-dept-ref">2B</span></div>
   </div>
 
   <div class="chat-input-bar">
@@ -893,7 +893,7 @@ a.op span,p.sub{color:var(--plata)!important}
     <div class="unavail-icon">📵</div>
     <h2 class="unavail-title">SIN<br>RESPUESTA</h2>
     <p class="unavail-sub">El residente no está disponible en este momento. Intentá más tarde.</p>
-    <button class="btn-secondary" onclick="goToDeptos()">Volver a departamentos</button>
+    <button class="btn-secondary" id="btnVolver" onclick="goToDeptos()">Volver a departamentos</button>
     <button class="btn-primary" onclick="retryCall()" style="margin-top:0">Volver a llamar</button>
   </div>
 </div>
@@ -979,7 +979,7 @@ a.op span,p.sub{color:var(--plata)!important}
         CONFIG.edificio = { nombre: "Edificio Demo", direccion: "" };
       } else {
         const data = edificioSnap.data();
-        CONFIG.edificio = { nombre: data.nombre, direccion: data.direccion || "", distribucion: data.distribucion === 'pisos' ? 'pisos' : 'ph' };
+        CONFIG.edificio = { nombre: data.nombre, direccion: data.direccion || "", distribucion: data.distribucion === 'pisos' ? 'pisos' : 'ph', tipo: tipoValido(data.tipoUnidad) };
       }
 
       // 2 — Leer el DIRECTORIO público (solo número de depto y piso; sin nombres, teléfonos ni tokens)
@@ -1024,6 +1024,26 @@ a.op span,p.sub{color:var(--plata)!important}
     }
   }
 
+  // Cómo se llaman las unidades de este edificio (el administrador lo elige). Por defecto: Departamento.
+  const TIPOS_UNIDAD = {
+    Departamento: { pl: 'departamentos', art: 'el', plArt: 'los' },
+    Unidad:       { pl: 'unidades',      art: 'la', plArt: 'las' },
+    Casa:         { pl: 'casas',         art: 'la', plArt: 'las' },
+    Local:        { pl: 'locales',       art: 'el', plArt: 'los' },
+    Oficina:      { pl: 'oficinas',      art: 'la', plArt: 'las' },
+    Lote:         { pl: 'lotes',         art: 'el', plArt: 'los' }
+  };
+  function tipoValido(t) { return TIPOS_UNIDAD[t] ? t : 'Departamento'; }
+  function aplicarTipo() {
+    const t = tipoValido(CONFIG.edificio.tipo), x = TIPOS_UNIDAD[t];
+    const set = (id, txt) => { const e = document.getElementById(id); if (e) e.textContent = txt; };
+    set('wsub', `Seleccioná ${x.art} ${t.toLowerCase()} ${x.art === 'la' ? 'a la que' : 'al que'} querés llamar`);
+    set('btnVer', 'VER ' + x.pl.toUpperCase());
+    set('dhSub', `Tocá ${x.art} ${t.toLowerCase()} que querés llamar`);
+    set('btnVolver', 'Volver a ' + x.pl);
+    document.querySelectorAll('.tipo-txt').forEach(e => e.textContent = t);
+    document.querySelectorAll('.tipo-up').forEach(e => e.textContent = t.toUpperCase());
+  }
   function inferirPiso(etiqueta) {
     const num = parseInt(etiqueta);
     if (isNaN(num)) return 'Planta Baja';
@@ -1060,6 +1080,7 @@ a.op span,p.sub{color:var(--plata)!important}
     const wrap = document.getElementById('deptGridWrap');
     document.getElementById('edificioNombre').textContent  = CONFIG.edificio.nombre;
     document.getElementById('edificioNombre2').textContent = CONFIG.edificio.nombre.toUpperCase();
+    aplicarTipo();
     wrap.innerHTML = '';
 
     if (!CONFIG.departamentos.length) {
@@ -1113,6 +1134,7 @@ a.op span,p.sub{color:var(--plata)!important}
     currentDept = dept;
     document.getElementById('callingLabel').textContent = dept.etiqueta;
     document.getElementById('callingDept').textContent  = dept.etiqueta;
+    aplicarTipo();
     showScreen('screen-calling');
     startTimerBar(30);
 
@@ -1182,7 +1204,7 @@ a.op span,p.sub{color:var(--plata)!important}
     document.getElementById('chatDeptName').textContent = dept.etiqueta;
     document.querySelectorAll('.chat-dept-ref').forEach(el => el.textContent = dept.etiqueta);
     const msgs = document.getElementById('chatMessages');
-    msgs.innerHTML = `<div class="msg msg-system">Conectado con Depto ${dept.etiqueta}</div>`;
+    msgs.innerHTML = `<div class="msg msg-system">Conectado con <span class="tipo-txt">${CONFIG.edificio.tipo || 'Departamento'}</span> ${dept.etiqueta}</div>`;
     showScreen('screen-chat');
     escucharMensajes();
   }

@@ -1,0 +1,17 @@
+PENDIENTE PARA LAS REGLAS v4 (se pega UNA sola vez, junto con el 2.º celular). No pegar suelto.
+
+Objetivo: que el admin pueda completar «tipoUnidad» (Unidad, Casa, Departamento…) y «distribucion» (ph / pisos)
+en edificios que ya estaban publicados (Piran 235), sin tocar ningún otro dato.
+
+En match /edificios/{eid}, reemplazar:
+    allow update, delete: if esAdmin();
+por:
+    allow delete: if esAdmin();
+    allow update: if esAdmin() || (
+      logueado()
+      && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['tipoUnidad','distribucion'])
+      && (!('tipoUnidad' in request.resource.data) || request.resource.data.tipoUnidad in ['Departamento','Unidad','Casa','Local','Oficina','Lote'])
+      && (!('distribucion' in request.resource.data) || request.resource.data.distribucion in ['ph','pisos'])
+    );
+
+El admin (1.6.0) ya intenta ese updateDoc cada vez que se guarda el edificio; hoy falla en silencio (permission-denied) y no pasa nada.
