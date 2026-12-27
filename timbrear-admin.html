@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <!-- TimbreAr Admin 1.2 — 2026-11-08 — PRUEBA 14 DÍAS: el edificio en «Período de prueba» arranca con 14 días (demoHasta) y la tabla muestra los días, con botones «Activar cliente» y «+7 días». Hoy guarda solo en este navegador (igual que el resto de la consola); cuando los edificios pasen a la base, el campo viaja igual. — BACKUP (no tenía): automático diario + manual + restaurar en el Dashboard. -->
+  <!-- TimbreAr Admin 1.3 — 2026-12-26 — CÓDIGO ÚNICO POR DEPTO + LINKS REALES: cada depto tiene un código al azar (6 caracteres) y un link personal real del residente; botones «WhatsApp» y «Copiar mensaje» por fila; «Enviar a todos» abre una cola para mandar de a uno; nombre y WhatsApp visibles en el celular (antes se escondían en pantallas chicas); cupo de celulares por depto (2 incluidos, +1 con plus); al guardar sube el edificio, los deptos y el directorio a Firebase SOLO creando lo que no existe (nunca modifica ni borra datos); QR del visitante con el link real. Teléfonos y nombres quedan solo en este navegador. — 1.2 (2026-11-08) — PRUEBA 14 DÍAS: el edificio en «Período de prueba» arranca con 14 días (demoHasta) y la tabla muestra los días, con botones «Activar cliente» y «+7 días». Hoy guarda solo en este navegador (igual que el resto de la consola); cuando los edificios pasen a la base, el campo viaja igual. — BACKUP (no tenía): automático diario + manual + restaurar en el Dashboard. -->
   <title>TimbreAr — Consola Admin</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Bebas+Neue&display=swap" rel="stylesheet" />
@@ -342,7 +342,8 @@
     .deptos-list { display: flex; flex-direction: column; gap: 8px; }
     .depto-row {
       display: grid;
-      grid-template-columns: 80px 1fr 160px 160px auto;
+      grid-template-columns: 70px 1fr 1fr 110px auto;
+      grid-template-areas: "et nom tel st act" "sub sub sub sub sub";
       gap: 10px;
       align-items: center;
       background: var(--panel2);
@@ -351,6 +352,24 @@
       padding: 12px 14px;
       transition: border-color .2s;
     }
+    .d-et { grid-area: et; } .d-nom { grid-area: nom; } .d-tel { grid-area: tel; }
+    .d-st { grid-area: st; } .d-act { grid-area: act; } .d-sub { grid-area: sub; }
+    .depto-actions { display: flex; gap: 6px; align-items: center; justify-content: flex-end; flex-wrap: wrap; }
+    .btn-mini {
+      background: var(--panel); border: 1px solid var(--borde); color: var(--blanco);
+      border-radius: 8px; padding: 8px 10px; font-size: 12px; font-family: 'Inter', sans-serif; cursor: pointer;
+      white-space: nowrap;
+    }
+    .btn-mini:active { transform: scale(.97); }
+    .btn-mini.wa { border-color: #1f7a45; color: #5fd08e; }
+    .d-sub { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; font-size: 11px; color: var(--plata); border-top: 1px dashed var(--borde); padding-top: 8px; }
+    .d-sub b { color: var(--dorado2); font-family: monospace; font-size: 13px; letter-spacing: 2px; }
+    .cupo { display: inline-flex; align-items: center; gap: 6px; }
+    .cupo button { background: var(--panel); border: 1px solid var(--borde); color: var(--blanco); width: 26px; height: 26px; border-radius: 6px; font-size: 15px; line-height: 1; cursor: pointer; }
+    .cola-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: var(--panel2); border: 1px solid var(--borde); border-radius: 10px; margin-bottom: 8px; }
+    .cola-row .et { font-family: 'Bebas Neue', sans-serif; font-size: 22px; color: var(--dorado); min-width: 46px; text-align: center; }
+    .cola-row .who { flex: 1; font-size: 13px; min-width: 0; }
+    .cola-row .who small { display: block; color: var(--plata); font-size: 11px; }
     .depto-row:hover { border-color: #444; }
     .depto-row input {
       background: var(--panel);
@@ -537,11 +556,23 @@
 
     /* ── RESPONSIVE ── */
     @media (max-width: 900px) {
+      .deptos-head { display: none !important; }
+      .content { padding: 16px; }
+      .form-row, .form-row.three { grid-template-columns: 1fr; }
+      .field select, .field input { min-width: 0; max-width: 100%; }
+      .form-card { padding-left: 16px; padding-right: 16px; }
       .sidebar { transform: translateX(-100%); }
       .main { margin-left: 0; }
       .stats-row { grid-template-columns: 1fr 1fr; }
-      .depto-row { grid-template-columns: 60px 1fr 1fr; }
-      .depto-row .depto-phone, .depto-row .depto-name-col { display: none; }
+      .depto-row {
+        grid-template-columns: 56px 1fr auto;
+        grid-template-areas: "et st st" "nom nom nom" "tel tel tel" "act act act" "sub sub sub";
+        row-gap: 8px;
+      }
+      .depto-row input { font-size: 16px; padding: 11px 12px; }
+      .depto-actions { justify-content: stretch; }
+      .depto-actions .btn-mini { flex: 1; text-align: center; padding: 11px 8px; }
+      .d-st { justify-content: flex-end; }
     }
   </style>
 </head>
@@ -723,7 +754,7 @@
           </div>
 
           <!-- Encabezado columnas -->
-          <div style="display:grid;grid-template-columns:80px 1fr 160px 160px auto;gap:10px;padding:0 14px 8px;font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--plata);font-weight:600;">
+          <div class="deptos-head" style="display:grid;grid-template-columns:70px 1fr 1fr 110px auto;gap:10px;padding:0 14px 8px;font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--plata);font-weight:600;">
             <span>DEPTO</span>
             <span>NOMBRE RESIDENTE</span>
             <span>WHATSAPP</span>
@@ -748,7 +779,7 @@
             <div class="wa-icon">💬</div>
             <div>
               <div class="wa-title">Enviar links de activación</div>
-              <div class="wa-sub">Se enviará un WhatsApp a cada residente con su link personal para activar el timbre</div>
+              <div class="wa-sub">Cada vecino recibe su propio link con su código único. Los mandás de a uno desde la cola, o desde el botón de cada depto</div>
             </div>
           </div>
           <div class="wa-actions">
@@ -838,10 +869,23 @@
 <div class="modal-overlay" id="modalWA">
   <div class="modal">
     <div class="modal-title">💬 Mensaje de activación</div>
-    <div class="modal-sub">Este es el mensaje que recibirá cada residente por WhatsApp</div>
-    <div style="background:var(--panel2);border:1px solid var(--borde);border-radius:10px;padding:16px;font-size:13px;line-height:1.7;color:var(--blanco);white-space:pre-wrap;" id="waPreviewText"></div>
+    <div class="modal-sub" id="waPreviewSub">Este es el mensaje que recibirá cada residente por WhatsApp</div>
+    <div style="background:var(--panel2);border:1px solid var(--borde);border-radius:10px;padding:16px;font-size:13px;line-height:1.7;color:var(--blanco);white-space:pre-wrap;word-break:break-all;" id="waPreviewText"></div>
     <div class="modal-footer">
       <button class="btn btn-outline" onclick="closeModal('modalWA')">Cerrar</button>
+      <button class="btn btn-gold" onclick="copiarPreview()">📋 Copiar mensaje</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══ MODAL COLA DE ENVÍO ══ -->
+<div class="modal-overlay" id="modalCola">
+  <div class="modal" style="max-height:88vh;overflow:auto;">
+    <div class="modal-title">📲 Enviar links de activación</div>
+    <div class="modal-sub">Tocá «Enviar» en cada depto: se abre WhatsApp con el mensaje y el link personal ya armados. Al volver, tocá el siguiente.</div>
+    <div id="colaList"></div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal('modalCola')">Cerrar</button>
     </div>
   </div>
 </div>
@@ -1054,6 +1098,7 @@ function renderEdificiosTable() {
 // ═══════════════════════════════════════════════════════
 function resetForm() {
   editandoId = null;
+  formEdId = null;
   deptos = [];
   document.getElementById('f-nombre').value = '';
   document.getElementById('f-dir').value = '';
@@ -1062,6 +1107,72 @@ function resetForm() {
   document.getElementById('f-estado').value = 'activo';
   document.getElementById('formTitle').textContent = 'Nuevo edificio';
   renderDeptos();
+}
+
+// ── Utilidades de departamentos (1.3) ──
+const RESIDENTE_BASE = 'https://timbrear.raventechsapp.com/timbrear-residente.html';
+let formEdId = null;   // id del edificio nuevo mientras se arma el formulario (los links lo llevan antes de guardar)
+function edId() { return editandoId || formEdId || (formEdId = 'ed_' + Date.now()); }
+function nombreEd() { return (document.getElementById('f-nombre').value || '').trim() || 'tu edificio'; }
+function esc(v) { return String(v == null ? '' : v).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function slugDepto(t) { return String(t || '').trim().toUpperCase().replace(/[^A-Z0-9]+/g,'-').replace(/^-+|-+$/g,'') || 'X'; }
+function nuevoCodigo() {
+  const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';      // sin 0/O/1/I para que no se confunda al dictarlo
+  const b = new Uint8Array(6); crypto.getRandomValues(b);
+  return Array.from(b, x => A[x % A.length]).join('');
+}
+// Id estable atado al número del depto + código único al azar + cupo de celulares. No toca los deptos ya publicados.
+function prepararDeptos() {
+  const usados = new Set();
+  deptos.forEach(d => { if (d.publicado) usados.add(String(d.id)); });
+  deptos.forEach(d => {
+    if (!d.publicado) {
+      const base = slugDepto(d.etiqueta); let id = base, n = 2;
+      while (usados.has(id)) { id = base + '-' + n++; }
+      d.id = id; usados.add(id);
+    }
+    if (!d.codigo) d.codigo = nuevoCodigo();
+    if (!d.cupo) d.cupo = 2;
+  });
+}
+function syncDeptosDOM() {
+  document.querySelectorAll('.depto-row').forEach((row, i) => {
+    const inp = row.querySelectorAll('input');
+    if (deptos[i] && inp[0]) deptos[i].nombre = inp[0].value;
+    if (deptos[i] && inp[1]) deptos[i].telefono = inp[1].value;
+  });
+}
+function linkDe(d) {
+  const p = new URLSearchParams();
+  p.set('edificio', edId()); p.set('depto', d.etiqueta); p.set('deptoId', d.id);
+  if (d.nombre) p.set('nombre', d.nombre);
+  p.set('edificioNombre', nombreEd()); p.set('codigo', d.codigo);
+  return RESIDENTE_BASE + '?' + p.toString();
+}
+function mensajeDe(d) {
+  return `Hola${d.nombre ? ' ' + d.nombre : ''} 👋\n\nTe damos la bienvenida a *TimbreAr*, el portero virtual de *${nombreEd()}*.\n\n👉 Tocá este link para activar tu timbre del depto ${d.etiqueta}:\n${linkDe(d)}\n\nEs personal, no lo compartas. Una vez que lo abrís, quedás listo para recibir las visitas en tu celular.\n\n_TimbreAr — Portero virtual inteligente_`;
+}
+// WhatsApp Argentina: 54 + 9 + código de área + número (sin 0 ni 15)
+function telWA(raw) {
+  let t = String(raw || '').replace(/\D/g, '');
+  if (!t) return '';
+  if (t.startsWith('00')) t = t.slice(2);
+  if (t.startsWith('54')) {
+    if (t.length === 12 && t[2] !== '9') t = '549' + t.slice(2);
+    return (t.length === 13) ? t : '';
+  }
+  t = t.replace(/^0+/, '');
+  if (t.length === 10) return '549' + t;
+  if (t.length === 11 && t[0] === '9') return '54' + t;
+  return '';
+}
+function copiarTexto(txt) {
+  if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(txt);
+  return new Promise((ok, no) => {
+    const ta = document.createElement('textarea'); ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy') ? ok() : no(); } catch (e) { no(e); } ta.remove();
+  });
 }
 
 function renderDeptos() {
@@ -1077,28 +1188,65 @@ function renderDeptos() {
   }
   empty.style.display = 'none';
   waPanel.style.display = 'flex';
+  prepararDeptos();
 
   list.innerHTML = deptos.map((d, i) => {
     const statusHTML = d.activado
-      ? `<div class="depto-status"><div class="dot dot-verde"></div><span style="color:var(--verde)">Activado</span></div>`
+      ? `<div class="depto-status d-st"><div class="dot dot-verde"></div><span style="color:var(--verde)">Activado</span></div>`
       : d.enviado
-      ? `<div class="depto-status"><div class="dot dot-naranja"></div><span style="color:var(--naranja)">Enviado</span></div>`
-      : `<div class="depto-status"><div class="dot dot-gris"></div><span style="color:var(--plata)">Pendiente</span></div>`;
-
+      ? `<div class="depto-status d-st"><div class="dot dot-naranja"></div><span style="color:var(--naranja)">Enviado</span></div>`
+      : `<div class="depto-status d-st"><div class="dot dot-gris"></div><span style="color:var(--plata)">Pendiente</span></div>`;
+    const plus = d.cupo > 2 ? ` · plus +${d.cupo - 2}` : '';
     return `<div class="depto-row">
-      <div class="depto-etiqueta">${d.etiqueta || '—'}</div>
-      <input type="text" placeholder="Nombre del residente" value="${d.nombre || ''}"
-        oninput="deptos[${i}].nombre = this.value" class="depto-name-col" />
-      <input type="tel" placeholder="+54 9 11 ..." value="${d.telefono || ''}"
-        oninput="deptos[${i}].telefono = this.value; actualizarEtiqueta(${i})" class="depto-phone" />
+      <div class="depto-etiqueta d-et">${esc(d.etiqueta) || '—'}</div>
+      <input type="text" placeholder="Nombre del residente" value="${esc(d.nombre)}"
+        oninput="deptos[${i}].nombre = this.value" class="depto-name-col d-nom" />
+      <input type="tel" inputmode="tel" placeholder="WhatsApp (ej: 11 5555 1234)" value="${esc(d.telefono)}"
+        oninput="deptos[${i}].telefono = this.value" class="depto-phone d-tel" />
       ${statusHTML}
-      <button class="btn-delete" onclick="removeDepto(${i})" title="Eliminar">🗑️</button>
+      <div class="depto-actions d-act">
+        <button class="btn-mini wa" onclick="waUno(${i})">📲 WhatsApp</button>
+        <button class="btn-mini" onclick="copiarMensaje(${i})">📋 Copiar mensaje</button>
+        <button class="btn-delete" onclick="removeDepto(${i})" title="Eliminar">🗑️</button>
+      </div>
+      <div class="d-sub">
+        <span>Código único: <b>${esc(d.codigo)}</b></span>
+        <span class="cupo">📱 Celulares:
+          <button onclick="cupoCambiar(${i},-1)" aria-label="menos">−</button>
+          <b style="font-size:14px;letter-spacing:0">${d.cupo}</b>
+          <button onclick="cupoCambiar(${i},1)" aria-label="más">+</button>
+          <span>(2 incluidos${plus})</span>
+        </span>
+      </div>
     </div>`;
   }).join('');
 }
 
-function actualizarEtiqueta(i) {
-  // actualiza el input de la etiqueta si se necesita
+function cupoCambiar(i, delta) {
+  syncDeptosDOM();
+  const d = deptos[i]; if (!d) return;
+  d.cupo = Math.max(1, Math.min(6, (d.cupo || 2) + delta));
+  renderDeptos();
+}
+
+function marcarEnviado(d) { d.enviado = true; }
+
+function waUno(i) {
+  syncDeptosDOM(); prepararDeptos();
+  const d = deptos[i]; if (!d) return;
+  const tel = telWA(d.telefono);
+  if (!tel) { showToast(`⚠️ Revisá el WhatsApp del depto ${d.etiqueta}: escribilo con código de área, sin 0 ni 15`, 'error'); return; }
+  window.open(`https://wa.me/${tel}?text=${encodeURIComponent(mensajeDe(d))}`, '_blank');
+  marcarEnviado(d);
+  renderDeptos();
+}
+
+function copiarMensaje(i) {
+  syncDeptosDOM(); prepararDeptos();
+  const d = deptos[i]; if (!d) return;
+  copiarTexto(mensajeDe(d)).then(
+    () => showToast(`📋 Mensaje del depto ${d.etiqueta} copiado, con su link y código`),
+    () => showToast('⚠️ No se pudo copiar. Probá de nuevo', 'error'));
 }
 
 function addDepto() {
@@ -1124,6 +1272,9 @@ function confirmarPiso() {
 }
 
 function removeDepto(i) {
+  syncDeptosDOM();
+  const d = deptos[i];
+  if (!d || !confirm(`¿Quitar el depto ${d.etiqueta}${d.nombre ? ' (' + d.nombre + ')' : ''} de la lista?`)) return;
   deptos.splice(i, 1);
   renderDeptos();
 }
@@ -1161,16 +1312,12 @@ function guardarEdificio() {
   const direccion = document.getElementById('f-dir').value.trim();
   if (!nombre) { showToast('⚠️ El nombre del edificio es obligatorio', 'error'); return; }
 
-  // Leer deptos actuales desde inputs del DOM
-  const rows = document.querySelectorAll('.depto-row');
-  rows.forEach((row, i) => {
-    const inputs = row.querySelectorAll('input');
-    if (inputs[0]) deptos[i].nombre = inputs[0].value;
-    if (inputs[1]) deptos[i].telefono = inputs[1].value;
-  });
+  // Leer deptos actuales desde inputs del DOM y asegurar id estable + código único
+  syncDeptosDOM();
+  prepararDeptos();
 
   const edificio = {
-    id: editandoId || ('ed_' + Date.now()),
+    id: edId(),
     nombre,
     direccion,
     ciudad: document.getElementById('f-ciudad').value.trim(),
@@ -1196,7 +1343,75 @@ function guardarEdificio() {
 
   localStorage.setItem('timbrear_edificios', JSON.stringify(edificios));
   editandoId = null;
+  formEdId = null;
   showView('edificios');
+  publicarEdificio(edificio);   // sube a Firebase solo lo que no existe; nunca modifica ni borra
+}
+
+// ═══════════════════════════════════════════════════════
+//  PUBLICAR A FIREBASE (1.3) — solo CREA lo que falta
+//  Edificio + departamentos (con código y cupo) + directorio público de la visita.
+//  Lo que ya existe no se toca: las reglas solo permiten modificar al administrador de Google.
+//  Nombres y teléfonos NO se suben: quedan solo en este navegador.
+// ═══════════════════════════════════════════════════════
+const FB_CFG = {
+  apiKey: "AIzaSyCvD2dC6Fw976Bi_O2OZmhKFQ7mm1uVp40", authDomain: "timbrear-cdc41.firebaseapp.com",
+  projectId: "timbrear-cdc41", storageBucket: "timbrear-cdc41.firebasestorage.app",
+  messagingSenderId: "707107985985", appId: "1:707107985985:web:39126f161b9bb719f904c0"
+};
+function pisoDe(etiqueta) {
+  const n = parseInt(etiqueta);
+  if (isNaN(n)) return 'Planta Baja';
+  const suf = ['er','do','er','to','to','to','mo','vo','no','mo'];
+  return `${n}${suf[n - 1] || 'mo'} Piso`;
+}
+async function publicarEdificio(ed) {
+  const V = '10.12.0', G = 'https://www.gstatic.com/firebasejs/' + V + '/';
+  try {
+    const [{ initializeApp, getApps }, { getAuth, signInAnonymously }, fs] = await Promise.all([
+      import(G + 'firebase-app.js'), import(G + 'firebase-auth.js'), import(G + 'firebase-firestore.js')
+    ]);
+    const app = getApps().length ? getApps()[0] : initializeApp(FB_CFG);
+    const auth = getAuth(app);
+    if (!auth.currentUser) await signInAnonymously(auth);
+    const db = fs.getFirestore(app);
+    const { doc, getDoc, setDoc, serverTimestamp } = fs;
+
+    // Edificio: se crea solo si no existe
+    const edRef = doc(db, 'edificios', ed.id);
+    if (!(await getDoc(edRef)).exists()) {
+      await setDoc(edRef, {
+        nombre: ed.nombre, direccion: ed.direccion || '', ciudad: ed.ciudad || '', plan: ed.plan, estado: ed.estado,
+        demoHasta: ed.demoHasta || null, creadoEn: serverTimestamp()
+      });
+    }
+    let nuevos = 0, yaEstaban = 0;
+    for (const d of (ed.departamentos || [])) {
+      const piso = pisoDe(d.etiqueta);
+      let creado = false;
+      try {
+        await setDoc(doc(db, 'edificios', ed.id, 'departamentos', d.id), {
+          etiqueta: d.etiqueta, piso, activado: false, fcmToken: null,
+          codigo: d.codigo, cupo: d.cupo || 2, creadoEn: serverTimestamp()
+        });
+        creado = true;
+      } catch (e) {
+        if (!(e && (e.code === 'permission-denied'))) throw e;   // ya existía: se respeta tal cual
+      }
+      // Directorio público (solo etiqueta y piso)
+      const dirRef = doc(db, 'edificios', ed.id, 'directorio', d.id);
+      if (!(await getDoc(dirRef)).exists()) {
+        await setDoc(dirRef, { etiqueta: d.etiqueta, piso });
+      }
+      d.publicado = true;
+      if (creado) nuevos++; else yaEstaban++;
+    }
+    localStorage.setItem('timbrear_edificios', JSON.stringify(edificios));
+    showToast(`☁️ Subido a Firebase: ${nuevos} deptos nuevos` + (yaEstaban ? `, ${yaEstaban} ya estaban` : ''));
+  } catch (e) {
+    console.warn('Publicar edificio:', e);
+    showToast('⚠️ Guardado en este celular, pero no se pudo subir a Firebase (' + ((e && (e.code || e.message)) || 'sin conexión') + '). Guardá de nuevo con conexión', 'error');
+  }
 }
 
 function pruebaEdificio(id, acc) {
@@ -1240,47 +1455,43 @@ function eliminarEdificio(id) {
 //  WHATSAPP
 // ═══════════════════════════════════════════════════════
 function previewWA() {
-  const nombre = document.getElementById('f-nombre').value || 'tu edificio';
-  document.getElementById('waPreviewText').textContent =
-`Hola [nombre del residente] 👋
-
-Te damos la bienvenida a *TimbreAr*, el portero virtual de *${nombre}*.
-
-A partir de ahora vas a recibir en este número las llamadas del portero de tu edificio.
-
-👉 Tocá este link para activar tu timbre virtual:
-https://timbrear.app/activar/[código-único]
-
-Una vez que lo abrás, quedás listo para recibir visitas directamente en tu celular.
-
-_TimbreAr — Portero virtual inteligente_`;
+  syncDeptosDOM(); prepararDeptos();
+  const d = deptos[0];
+  if (!d) { showToast('⚠️ Agregá al menos un departamento', 'error'); return; }
+  document.getElementById('waPreviewSub').textContent = `Ejemplo con el depto ${d.etiqueta}. Cada vecino recibe su propio link y su código único.`;
+  document.getElementById('waPreviewText').textContent = mensajeDe(d);
   openModal('modalWA');
 }
+function copiarPreview() {
+  copiarTexto(document.getElementById('waPreviewText').textContent).then(
+    () => showToast('📋 Mensaje copiado'), () => showToast('⚠️ No se pudo copiar', 'error'));
+}
 
+// «Enviar a todos»: cola para mandar de a uno (el celular bloquea abrir 12 WhatsApp a la vez)
 function enviarTodos() {
-  const rows = document.querySelectorAll('.depto-row');
-  rows.forEach((row, i) => {
-    const inputs = row.querySelectorAll('input');
-    if (inputs[1]) deptos[i].telefono = inputs[1].value;
-  });
-
-  const nombre = document.getElementById('f-nombre').value || 'el edificio';
-  let enviados = 0;
-  deptos.forEach(d => {
-    if (d.telefono && !d.activado) {
-      const tel = d.telefono.replace(/\D/g, '');
-      const msg = encodeURIComponent(
-        `Hola ${d.nombre || 'vecino/a'} 👋\n\nTe damos la bienvenida a *TimbreAr*, el portero virtual de *${nombre}*.\n\nActivá tu timbre virtual:\nhttps://timbrear.app/activar/${d.id}\n\n_TimbreAr — Portero virtual inteligente_`
-      );
-      // En producción: API de WhatsApp Business
-      // En demo: abre WhatsApp Web por cada número
-      window.open(`https://wa.me/54${tel}?text=${msg}`, '_blank');
-      d.enviado = true;
-      enviados++;
-    }
-  });
-  renderDeptos();
-  showToast(`💬 ${enviados} mensajes enviados por WhatsApp`);
+  syncDeptosDOM(); prepararDeptos();
+  if (!deptos.length) { showToast('⚠️ Agregá al menos un departamento', 'error'); return; }
+  renderCola();
+  openModal('modalCola');
+}
+function renderCola() {
+  const box = document.getElementById('colaList');
+  box.innerHTML = deptos.map((d, i) => {
+    const tel = telWA(d.telefono);
+    const quien = esc(d.nombre) || '<span style="color:var(--plata)">Sin nombre</span>';
+    let accion;
+    if (d.activado) accion = '<span class="pill pill-verde">Activado</span>';
+    else if (!tel) accion = `<span style="color:#e67e22;font-size:12px;text-align:right">${d.telefono ? 'WhatsApp inválido' : 'Falta WhatsApp'}</span>`;
+    else accion = `<button class="btn btn-green btn-sm" onclick="colaEnviar(${i})">${d.enviado ? '🔁 Reenviar' : '📲 Enviar'}</button>`;
+    return `<div class="cola-row"><div class="et">${esc(d.etiqueta)}</div><div class="who">${quien}<small>${tel ? '+' + tel : 'sin número'}${d.enviado ? ' · enviado' : ''}</small></div>${accion}</div>`;
+  }).join('');
+}
+function colaEnviar(i) {
+  const d = deptos[i]; if (!d) return;
+  const tel = telWA(d.telefono); if (!tel) return;
+  window.open(`https://wa.me/${tel}?text=${encodeURIComponent(mensajeDe(d))}`, '_blank');
+  marcarEnviado(d);
+  renderCola(); renderDeptos();
 }
 
 // ═══════════════════════════════════════════════════════
@@ -1343,7 +1554,7 @@ function renderQR() {
     return;
   }
   wrap.innerHTML = edificios.map(e => {
-    const url = `https://timbrear.app/portero/${e.id}`;
+    const url = `https://timbrear.raventechsapp.com/portero-virtual.html?edificio=${encodeURIComponent(e.id)}`;
     return `<div class="qr-card" style="margin-bottom:16px;">
       <div class="qr-placeholder">⬛</div>
       <div class="qr-info">
