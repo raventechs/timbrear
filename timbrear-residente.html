@@ -2,7 +2,8 @@
 <html lang="es">
 <!--
   ════════════════════════════════════════════════════════════
-  TIMBREAR — RESIDENTE — v1.8
+  TIMBREAR — RESIDENTE — v1.9
+  v1.9 (2026-12-27): TARJETA «ESTADO DEL AVISO» en el inicio: muestra permiso de notificaciones, registro del celular, código de aviso y guardado en la unidad (con el error exacto si algo falla), botón «Reparar aviso», botón «Probar aviso ahora» (cuenta 10 s para salir de la app) y pasos guiados para Xiaomi. Además renueva el aviso en cada apertura aunque el link no traiga código. Causa: el Worker no encontraba ningún token guardado de la unidad 6.
   v1.8 (2026-12-27): ARREGLO «llama pero no me deja atender» (2.ª llamada del día): atenderLlamada() buscaba un elemento del chat que la 1.ª atención ya había reemplazado, daba error y no abría la llamada ni la marcaba como activa. Ahora no lo necesita. Además: tras «Abrir puerta» el regreso automático a inicio (6 s) ya no te saca de una llamada nueva, y el temporizador de 40 s del cartel es uno solo.
   v1.7 (2026-12-27): CELULARES POR UNIDAD (hasta 4). Cada celular que activa ocupa un lugar (d1…d4) en edificios/{id}/departamentos/{unidad}/dispositivos; se acepta solo con el código del link y dentro del cupo (2 incluidos, 3.º y 4.º los habilita el admin). Si el cupo está completo o el link no es el correcto, muestra un mensaje claro y NO pisa el aviso del otro celular. El campo viejo fcmToken sigue actualizándose (compatibilidad). Requiere las reglas v4; con las reglas anteriores sigue funcionando como antes.
   v1.6 (2026-12-27): muestra cómo se llaman las unidades del edificio (Unidad 6, Casa 3, Departamento 7A…). Viene en el link (?tipo=), se guarda en el celular y, si falta, se lee del edificio. Sin cambios en datos ni reglas.
@@ -209,6 +210,16 @@
       padding: 6px 16px;
     }
 
+    .aviso-card{margin:12px 20px 0;background:var(--panel2);border:1px solid var(--borde);border-radius:14px;padding:14px 16px;font-size:.82rem;line-height:1.45}
+    .aviso-card[hidden]{display:none}
+    .aviso-tit{font-weight:700;font-size:.9rem;margin-bottom:6px}
+    .aviso-ok{color:#3ddc84}.aviso-mal{color:#ff6b5e}.aviso-neu{color:var(--plata)}
+    .aviso-fila{display:flex;gap:8px;margin:2px 0}.aviso-fila span:first-child{flex:0 0 18px}
+    .aviso-btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+    .aviso-btns button{flex:1 1 140px;border:1px solid var(--borde);background:var(--panel);color:var(--blanco);border-radius:10px;padding:10px 8px;font-size:.82rem;font-weight:600;cursor:pointer}
+    .aviso-btns button:active{transform:translateY(1px)}
+    .aviso-res{margin-top:8px;font-weight:600}
+    .aviso-pasos{margin-top:8px;padding-left:18px;color:var(--plata)}.aviso-pasos li{margin:4px 0}
     .status-card {
       margin: 20px 20px 0;
       background: var(--panel);
@@ -932,6 +943,8 @@ html[data-rt-tema="light"]{--dorado:#5B6672;--dorado2:#77828E;--gold:#5B6672}
     </div>
   </div>
 
+  <div class="aviso-card" id="card-aviso" hidden></div>
+
   <div class="section-label">Últimas visitas</div>
   <div class="historial-list" id="historial-dinamico">
     <div style="text-align:center;padding:20px;color:var(--muted);font-size:0.85rem;">Cargando visitas...</div>
@@ -1134,12 +1147,14 @@ html[data-rt-tema="light"]{--dorado:#5B6672;--dorado2:#77828E;--gold:#5B6672}
 
   // ── Registrar Service Worker para push en background ──
   async function registrarSW() {
-    if (!('serviceWorker' in navigator)) return null;
+    if (!('serviceWorker' in navigator)) { avisoEstado.sw = 'error: este navegador no admite avisos con la app cerrada'; return null; }
     try {
       const reg = await navigator.serviceWorker.register('/firebase-messaging-sw.js');
+      avisoEstado.sw = 'ok';
       return reg;
     } catch(e) {
       console.log('SW no disponible (normal en local):', e.message);
+      avisoEstado.sw = 'error: ' + errTxt(e);
       return null;
     }
   }
@@ -1183,38 +1198,125 @@ html[data-rt-tema="light"]{--dorado:#5B6672;--dorado2:#77828E;--gold:#5B6672}
   }
 
   async function registrarPush(deptoId, edificioId) {
+    avisoEstado.permiso = permisoActual();
+    avisoEstado.token = '?'; avisoEstado.guardado = '?'; avisoEstado.lugar = '?';
     try {
       const swReg = await registrarSW();
       const token = await getToken(messaging, {
         vapidKey:            VAPID_KEY,
         serviceWorkerRegistration: swReg || undefined
       });
-      if (token) {
-        // v1.7 — ocupar un lugar de celular (d1…d4). Si no hay lugar o el código no coincide, NO se pisa el aviso del otro celular.
-        const lugar = await registrarDispositivo(token);
-        if (lugar === 'lleno' || lugar === 'liberado') return lugar;
-        // Guardar token en Firestore para que el servidor lo use al enviar push
+      avisoEstado.permiso = permisoActual();
+      if (!token) { avisoEstado.token = 'error: el celular no entregó código de aviso'; pintarAviso(); return 'error'; }
+      avisoEstado.token = 'ok'; avisoEstado.tokenFin = String(token).slice(-6);
+      // v1.7 — ocupar un lugar de celular (d1…d4). Si no hay lugar o el código no coincide, NO se pisa el aviso del otro celular.
+      const lugar = await registrarDispositivo(token);
+      avisoEstado.lugar = lugar;
+      if (lugar === 'lleno' || lugar === 'liberado') { pintarAviso(); return lugar; }
+      // Guardar token en Firestore para que el servidor lo use al enviar push
+      try {
         await updateDoc(doc(db, 'edificios', edificioId, 'departamentos', deptoId), {
           fcmToken: token,
           tokenEn:  serverTimestamp()
-        }).catch(() => {
-          // Si la estructura de subcolección no existe, guardar en raíz
-          addDoc(collection(db, 'fcmTokens'), {
-            token, deptoId, edificioId, ts: serverTimestamp()
-          });
         });
-        console.log('✅ Token FCM registrado');
+        avisoEstado.guardado = 'ok';
+      } catch (e1) {
+        avisoEstado.guardado = 'error: ' + errTxt(e1);
+        // Reserva (no la usa el servidor de avisos, pero queda registro)
+        try { await addDoc(collection(db, 'fcmTokens'), { token, deptoId, edificioId, ts: serverTimestamp() }); } catch (_) {}
       }
-      return 'ok';
+      avisoEstado.hora = new Date();
+      if (avisoEstado.guardado === 'ok') console.log('✅ Token FCM registrado');
+      pintarAviso();
+      return avisoEstado.guardado === 'ok' ? 'ok' : 'error';
     } catch(e) {
       console.log('Push no disponible (requiere HTTPS + SW):', e.message);
+      avisoEstado.permiso = permisoActual();
+      avisoEstado.token = 'error: ' + errTxt(e);
+      pintarAviso();
       return 'error';
     }
   }
 
+  // ── v1.9 · Estado del aviso (diagnóstico a la vista) ──
+  const avisoEstado = { permiso: '?', sw: '?', token: '?', tokenFin: '', lugar: '?', guardado: '?', hora: null, abierto: false, resultado: '' };
+  function errTxt(e) { return String((e && (e.code || e.name)) || '') + (e && e.message ? ' ' + String(e.message).slice(0, 90) : ''); }
+  function permisoActual() { return ('Notification' in window) ? Notification.permission : 'nosoportado'; }
+  function esc(t) { return String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+  function pintarAviso() {
+    const el = document.getElementById('card-aviso');
+    if (!el || edificioId === 'demo') return;
+    const p = avisoEstado.permiso === '?' ? permisoActual() : avisoEstado.permiso;
+    const fila = (ok, texto) => '<div class="aviso-fila"><span class="' + (ok === true ? 'aviso-ok' : ok === false ? 'aviso-mal' : 'aviso-neu') + '">' + (ok === true ? '✓' : ok === false ? '✗' : '•') + '</span><span>' + texto + '</span></div>';
+    const sw = avisoEstado.sw, tk = avisoEstado.token, gd = avisoEstado.guardado;
+    const okPerm = p === 'granted' ? true : (p === 'denied' || p === 'nosoportado') ? false : null;
+    const okSw = sw === 'ok' ? true : sw === '?' ? null : false;
+    const okTk = tk === 'ok' ? true : tk === '?' ? null : false;
+    const okGd = gd === 'ok' ? true : gd === '?' ? null : false;
+    const listo = okPerm === true && okSw !== false && okTk === true && okGd === true;
+    let titulo, causa = '';
+    if (listo) titulo = '<span class="aviso-ok">✅ Avisos con la app cerrada: listos</span>';
+    else {
+      titulo = '<span class="aviso-mal">⚠️ Los avisos con la app cerrada todavía no están listos</span>';
+      if (p === 'denied') causa = 'Las notificaciones están <b>bloqueadas</b> en este celular. Seguí los pasos de abajo y tocá «Reparar aviso».';
+      else if (p === 'default') causa = 'Falta permitir las notificaciones. Tocá «Reparar aviso» y elegí <b>Permitir</b>.';
+      else if (okTk === false) causa = 'El celular no pudo crear el código de aviso. Tocá «Reparar aviso»; si sigue igual, mandame una captura de esta tarjeta.';
+      else if (okGd === false) causa = 'No se pudo guardar el aviso de esta unidad. Mandame una captura de esta tarjeta.';
+      else if (okTk === null) causa = 'Tocá «Reparar aviso» para registrar este celular.';
+    }
+    let h = '<div class="aviso-tit">🔔 Estado del aviso</div>' + titulo + (causa ? '<div class="aviso-neu" style="margin:4px 0 6px">' + causa + '</div>' : '');
+    h += '<div style="margin-top:6px">';
+    h += fila(okPerm, 'Permiso de notificaciones: ' + (p === 'granted' ? 'permitido' : p === 'denied' ? 'bloqueado' : p === 'default' ? 'sin responder' : 'no disponible'));
+    h += fila(okSw, 'Servicio de avisos: ' + (sw === 'ok' ? 'activo' : sw === '?' ? 'sin revisar' : esc(sw)));
+    h += fila(okTk, 'Código de aviso del celular: ' + (tk === 'ok' ? 'creado (…' + esc(avisoEstado.tokenFin) + ')' : tk === '?' ? 'sin revisar' : esc(tk)));
+    h += fila(okGd, 'Guardado en la unidad: ' + (gd === 'ok' ? 'listo' + (avisoEstado.hora ? ' (' + avisoEstado.hora.toLocaleTimeString('es-AR', {hour:'2-digit', minute:'2-digit'}) + ')' : '') : gd === '?' ? 'sin revisar' : esc(gd)));
+    h += '</div>';
+    h += '<div class="aviso-btns"><button onclick="repararAviso()">🛠 Reparar aviso</button><button onclick="probarAviso()">🔔 Probar aviso ahora</button></div>';
+    if (avisoEstado.resultado) h += '<div class="aviso-res">' + avisoEstado.resultado + '</div>';
+    h += '<div style="margin-top:8px"><a href="#" onclick="avisoPasos();return false" style="color:var(--dorado);font-weight:600">' + (avisoEstado.abierto ? '▾' : '▸') + ' Si no suena con la app cerrada (Xiaomi)</a></div>';
+    if (avisoEstado.abierto) {
+      h += '<ol class="aviso-pasos">' +
+        '<li><b>Notificaciones:</b> Ajustes → Apps → TimbreAR (o Chrome) → Notificaciones → permitir, y dejar el canal «timbrear_llamadas» con importancia alta y sonido.</li>' +
+        '<li><b>Inicio automático:</b> Ajustes → Apps → Permisos → Inicio automático → activar TimbreAR (o Chrome).</li>' +
+        '<li><b>Batería:</b> Ajustes → Batería → Ahorro de batería de las apps → TimbreAR (o Chrome) → <b>Sin restricciones</b>.</li>' +
+        '<li><b>Candado en recientes:</b> abrí la lista de apps recientes, mantené apretada TimbreAR y tocá el candado, así el celular no la cierra.</li>' +
+        '<li>Volvé acá y tocá «Reparar aviso» una vez.</li></ol>';
+    }
+    el.innerHTML = h; el.hidden = false;
+  }
+  window.avisoPasos = () => { avisoEstado.abierto = !avisoEstado.abierto; pintarAviso(); };
+  window.repararAviso = async () => {
+    avisoEstado.resultado = 'Revisando…'; pintarAviso();
+    try { if ('Notification' in window && Notification.permission === 'default') await Notification.requestPermission(); } catch (_) {}
+    const r = await registrarPush(deptoId, edificioId);
+    avisoEstado.resultado = r === 'ok' ? '✅ Listo: este celular quedó registrado.' : (r === 'lleno' ? 'Esta unidad ya tiene todos sus celulares.' : r === 'liberado' ? 'Este celular fue desactivado por administración.' : 'No se pudo completar. Mirá la línea marcada con ✗.');
+    pintarAviso();
+  };
+  let _probando = false;
+  window.probarAviso = () => {
+    if (_probando) return; _probando = true;
+    let n = 10;
+    const paso = () => {
+      if (n > 0) { avisoEstado.resultado = '⏳ Salí de la app y bloqueá el celular… sale el aviso en ' + n; pintarAviso(); n--; setTimeout(paso, 1000); return; }
+      avisoEstado.resultado = 'Enviando…'; pintarAviso();
+      fetch('https://soft-surf-31ad.rgaraventa.workers.dev', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ edificioId, deptoId, sesionId: 'prueba-aviso', edificioNombre: edificioNombreParam, deptoEtiqueta: deptoParam })
+      }).then(r => r.json()).then(r => {
+        avisoEstado.resultado = r.ok ? '✅ Aviso enviado a ' + (r.enviados || 1) + ' de ' + (r.celulares || 1) + ' celular(es). Si no te llegó, probá los pasos de Xiaomi.'
+          : '✗ No se envió: ' + esc(r.motivo || r.error || 'error');
+      }).catch(e => { avisoEstado.resultado = '✗ No se pudo conectar con el servidor de avisos.'; })
+        .finally(() => { _probando = false; pintarAviso(); });
+    };
+    paso();
+  };
+
   // ── Mensajes push mientras la app está abierta ──
   onMessage(messaging, (payload) => {
     console.log('Push recibido en foreground:', payload);
+    if (payload && payload.data && String(payload.data.sesionId || '').indexOf('prueba') === 0) {
+      avisoEstado.resultado = '✅ El aviso de prueba llegó con la app abierta.'; pintarAviso(); return;
+    }
     reproducirTimbre();
     mostrarNotificacion();
   });
@@ -1745,7 +1847,8 @@ html[data-rt-tema="light"]{--dorado:#5B6672;--dorado2:#77828E;--gold:#5B6672}
     if (!localStorage.getItem('timbrear_estado_' + edificioId + '_' + deptoId)) registrarEstado();
     // v1.7: un celular que ya había activado ocupa su lugar la primera vez que se abre con el link (necesita el código del link)
     // Además, en cada apertura renueva su aviso; si el administrador liberó su lugar, queda desactivado hasta activar de nuevo.
-    if (codigoU && edificioId !== 'demo' && 'Notification' in window && Notification.permission === 'granted') {
+    pintarAviso();
+    if (edificioId !== 'demo' && 'Notification' in window && Notification.permission === 'granted') {
       registrarPush(deptoId, edificioId).then(r => {
         if (r === 'lleno' || r === 'liberado') {
           try { localStorage.removeItem('timbrear_residente_' + deptoId); localStorage.removeItem('timbrear_residente_actual'); } catch (_) {}
