@@ -2,7 +2,8 @@
 <html lang="es">
 <!--
   ════════════════════════════════════════════════════════════
-  TIMBREAR — RESIDENTE — v1.4
+  TIMBREAR — RESIDENTE — v1.5
+  v1.5 (2026-12-27): si la app se abre sin link y no hay un depto real activado en ese celular, muestra una pantalla clara («Abrí el link que te mandó el administrador») en lugar del depto de prueba 7A. Solo se reconoce un depto guardado si fue confirmado (v1.3 en adelante) o si es el «actual». La demo con 7A solo con ?demo=1.
   v1.4 (2026-12-27): si la app se abre SIN el link de activación (desde el ícono del celular o desde el aviso) ya no cae en el depto de prueba «7A»: recuerda el depto real que se activó en ese celular (clave timbrear_residente_actual; si falta, lo busca entre los guardados ignorando los de demo). Con link, manda el link como siempre. No toca Firebase ni datos.
   v1.3 (2026-12-26): al activar (y una vez al abrir quien ya había activado) publica edificios/{id}/estados/{depto} = {activado, activadoEn} para que la consola vea «Activado». No cambia nada más; si las reglas v3 no están publicadas, falla en silencio y reintenta al abrir.
   Fecha: 2026-11-08
@@ -791,6 +792,22 @@ a.op span,p.sub{color:var(--plata)!important}
 <!-- ════════════════════════════
      PANTALLA 1 — ACTIVACIÓN
 ════════════════════════════ -->
+<div class="screen" id="screen-sinlink">
+  <div class="activar-inner">
+    <div class="brand">Timbre<span>Ar</span></div>
+    <div class="activar-icon">🔗</div>
+    <div class="activar-title">Falta tu link<br>de activación</div>
+    <p class="activar-sub">
+      No encuentro tu departamento en este celular.<br><br>
+      Abrí el <strong>link que te mandó el administrador por WhatsApp</strong>. Se usa una sola vez: después la app te reconoce sola.<br><br>
+      Si ya lo activaste, abrí ese mismo link otra vez desde este celular, o pedile al administrador que te lo reenvíe.
+    </p>
+    <div class="form-activar">
+      <a class="btn-activar" href="/ayuda/" style="text-align:center;text-decoration:none;display:block">📖 Ver el instructivo</a>
+    </div>
+  </div>
+</div>
+
 <div class="screen active" id="screen-activar">
   <div class="activar-inner">
     <div class="brand">Timbre<span>Ar</span></div>
@@ -1113,13 +1130,15 @@ a.op span,p.sub{color:var(--plata)!important}
         const r = JSON.parse(localStorage.getItem(k) || 'null');
         if (!r || !r.edificioId || r.edificioId === 'demo' || !r.deptoId) continue;
         const confirmado = !!localStorage.getItem('timbrear_estado_' + r.edificioId + '_' + r.deptoId);
-        if (!mejor || (confirmado && !mejor.confirmado)) mejor = { ...r, confirmado };
+        if (confirmado) mejor = { ...r, confirmado };
       } catch (_) {}
     }
     return mejor;
   }
   const conLink      = params.has('depto') || params.has('deptoId') || params.has('edificio');
   const guardada     = conLink ? null : identidadGuardada();
+  const demoExplicito = params.get('demo') === '1';
+  const sinIdentidad  = !conLink && !guardada && !demoExplicito;
   const deptoParam   = params.get('depto')    || (guardada && guardada.depto) || '7A';
   const deptoId      = params.get('deptoId')  || (guardada && guardada.deptoId) || deptoParam;
   const nombreParam  = params.get('nombre')   || (guardada && guardada.nombre) || '';
@@ -1135,7 +1154,7 @@ a.op span,p.sub{color:var(--plata)!important}
   // ═══════════════════════════════════════════════════════
   //  ESTADO
   // ═══════════════════════════════════════════════════════
-  let residente    = JSON.parse(localStorage.getItem('timbrear_residente_' + deptoId) || 'null');
+  let residente    = sinIdentidad ? null : JSON.parse(localStorage.getItem('timbrear_residente_' + deptoId) || 'null');
   let sesionActiva = null;
   let sesionUnsub  = null;
   let chatUnsub    = null;
@@ -1531,7 +1550,9 @@ a.op span,p.sub{color:var(--plata)!important}
   // ═══════════════════════════════════════════════════════
   //  INIT
   // ═══════════════════════════════════════════════════════
-  if (residente) {
+  if (sinIdentidad) {
+    showScreen('screen-sinlink');
+  } else if (residente) {
     if (residente.edificioId && residente.edificioId !== 'demo') { try { localStorage.setItem('timbrear_residente_actual', JSON.stringify(residente)); } catch (_) {} }
     document.getElementById('inicio-nombre').textContent = residente.nombre;
     document.getElementById('inicio-depto').textContent  = residente.depto;
